@@ -1,6 +1,5 @@
-import 'dart:typed_data';
-
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:permission_handler/permission_handler.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:geolocator/geolocator.dart';
@@ -178,6 +177,12 @@ class _SendLocationDialogState extends State<SendLocationDialog> {
           onPressed: () => Navigator.of(context).pop(),
           child: const Text('Cancel'),
         ),
+        // Copy the location as a Google Maps link; stays open so the user
+        // can still Send. Disabled until we have a valid position.
+        TextButton(
+          onPressed: position != null ? () => _copyLocation(position) : null,
+          child: const Text('Copy'),
+        ),
         // Disable Send until we have a valid position.
         TextButton(
           onPressed: position != null
@@ -191,6 +196,17 @@ class _SendLocationDialogState extends State<SendLocationDialog> {
           child: const Text('Send'),
         ),
       ],
+    );
+  }
+
+  /// Copy the current location to the clipboard as a Google Maps link.
+  void _copyLocation(Position position) {
+    final link =
+        'https://www.google.com/maps/place/${position.latitude},${position.longitude}';
+    Clipboard.setData(ClipboardData(text: link));
+    if (!mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      const SnackBar(content: Text('Location link copied')),
     );
   }
 
