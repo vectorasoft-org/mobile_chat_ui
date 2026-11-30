@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import 'topic_icon.dart';
 import 'vs_chat.dart';
 import 'vs_chat_inbox.dart';
 
@@ -454,6 +455,9 @@ class _VSChatTopicsViewState extends State<VSChatTopicsView> {
               for (final t in topics)
                 _Card(
                   icon: Icons.forum_outlined,
+                  iconRender: t['icon_render'] is Map
+                      ? (t['icon_render'] as Map).cast<String, dynamic>()
+                      : null,
                   color: primary,
                   title: (t['name'] ?? t['topic']).toString(),
                   subtitle: t['description']?.toString(),
@@ -599,6 +603,7 @@ class _Card extends StatelessWidget {
     required this.title,
     required this.onTap,
     this.subtitle,
+    this.iconRender,
   });
 
   final IconData icon;
@@ -606,6 +611,9 @@ class _Card extends StatelessWidget {
   final String title;
   final String? subtitle;
   final VoidCallback onTap;
+
+  /// The topic's own icon, when it has one; [icon] is the fallback.
+  final Map<String, dynamic>? iconRender;
 
   @override
   Widget build(BuildContext context) => Padding(
@@ -626,7 +634,14 @@ class _Card extends StatelessWidget {
                     color: color.withValues(alpha: 0.1),
                     borderRadius: BorderRadius.circular(12),
                   ),
-                  child: Icon(icon, color: color),
+                  child: Center(
+                    child: TopicIcon(
+                      iconRender: iconRender,
+                      fallback: icon,
+                      color: color,
+                      size: 24,
+                    ),
+                  ),
                 ),
                 const SizedBox(width: 14),
                 Expanded(

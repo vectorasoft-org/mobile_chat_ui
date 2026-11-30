@@ -1,0 +1,58 @@
+import 'package:cached_network_image/cached_network_image.dart';
+import 'package:flutter/material.dart';
+
+import 'phosphor_glyphs.g.dart';
+
+/// A chat topic's icon, resolved from the host's `icon_render` the same way the
+/// console and the web widget resolve it: an uploaded picture if the topic has
+/// one, otherwise a Phosphor glyph drawn from the bundled PhosphorRegular font.
+///
+/// Falls back to [fallback] - the caller's own default - when the topic chose
+/// no icon, or named a glyph this font set does not carry. It never invents a
+/// default of its own, so a topic with no icon looks the way the list looked
+/// before icons existed.
+///
+/// The stored glyph is a camelCase Phosphor name ("handCoins"), which is also
+/// the font's own identifier, so it resolves directly - no kebab transform, the
+/// one the web surface needs only because it keys a CSS class.
+class TopicIcon extends StatelessWidget {
+  const TopicIcon({
+    super.key,
+    required this.iconRender,
+    required this.fallback,
+    required this.color,
+    this.size = 24,
+  });
+
+  /// The host's resolved icon, or null when the topic chose none.
+  final Map<String, dynamic>? iconRender;
+  final IconData fallback;
+  final Color color;
+  final double size;
+
+  static IconData? _glyph(String? name) {
+    if (name == null || name.isEmpty) return null;
+    final cp = kPhosphorRegularCodepoints[name];
+    if (cp == null) return null;
+    return IconData(cp, fontFamily: 'PhosphorRegular', fontPackage: 'phosphor_flutter');
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final ir = iconRender;
+    final url = ir?['image_url']?.toString();
+    if (url != null && url.isNotEmpty) {
+      return ClipRRect(
+        borderRadius: BorderRadius.circular(6),
+        child: CachedNetworkImage(
+          imageUrl: url,
+          width: size,
+          height: size,
+          fit: BoxFit.contain,
+          errorWidget: (_, _, _) => Icon(fallback, color: color, size: size),
+        ),
+      );
+    }
+    return Icon(_glyph(ir?['glyph']?.toString()) ?? fallback, color: color, size: size);
+  }
+}
