@@ -498,6 +498,12 @@ class VSChatVisitor {
   final String key;
 }
 
+/// Draws a topic's bundled 3D artwork from its `asset_name` (an App3D-style
+/// name the host app knows), or returns null when the host has no art for that
+/// name - then the uploaded picture or the Phosphor glyph is used instead. Only
+/// the host app bundles this artwork, so only it can resolve the name.
+typedef VSChatTopicArtwork = Widget? Function(String assetName, double size);
+
 /// Everything a host declares. Only [api] is required.
 class VSChatOptions {
   VSChatOptions({
@@ -518,6 +524,7 @@ class VSChatOptions {
     this.senderRoles = const ChatSenderRoles(),
     this.offline = ChatOffline.off,
     this.overlayContext,
+    this.topicArtwork,
   })  : visitor = null,
         theme = theme ?? ChatTheme.houExpress(),
         language = language ?? (() => 'en'),
@@ -543,6 +550,7 @@ class VSChatOptions {
     this.senderRoles = const ChatSenderRoles(),
     this.offline = ChatOffline.off,
     this.overlayContext,
+    this.topicArtwork,
   })  : visitor = VSChatVisitor(baseUrl: baseUrl.replaceAll(RegExp(r'/+$'), ''), key: key),
         api = _visitorApi(baseUrl.replaceAll(RegExp(r'/+$'), '')),
         authorization = null,
@@ -577,6 +585,12 @@ class VSChatOptions {
 
   final VSChatEndpoints endpoints;
   final ChatTheme theme;
+
+  /// Optional: a host that bundles 3D artwork for topics resolves an icon's
+  /// `asset_name` to it here (e.g. `App3D.values.byName`). Null - the default -
+  /// falls back to the uploaded picture, then the Phosphor glyph, so the icon
+  /// still draws without it.
+  final VSChatTopicArtwork? topicArtwork;
 
   /// The role chip next to a sender's name in a room, and the colour per
   /// role. Shown when the member roster names a role;

@@ -2,10 +2,14 @@ import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
 
 import 'phosphor_glyphs.g.dart';
+import 'vs_chat.dart';
 
-/// A chat topic's icon, resolved from the host's `icon_render` the same way the
-/// console and the web widget resolve it: an uploaded picture if the topic has
-/// one, otherwise a Phosphor glyph drawn from the bundled PhosphorRegular font.
+/// A chat topic's icon, resolved from the host's `icon_render`. Richest first:
+/// the host's own 3D artwork for the icon's `asset_name` when it has some (only
+/// the host app bundles it, so it is asked through `VSChatOptions.topicArtwork`);
+/// then an uploaded picture; then a Phosphor glyph from the bundled font, the
+/// floor every icon can draw. The two web surfaces have no 3D art, so they stop
+/// at the picture-or-glyph pair; here it sits on top.
 ///
 /// Falls back to [fallback] - the caller's own default - when the topic chose
 /// no icon, or named a glyph this font set does not carry. It never invents a
@@ -40,6 +44,14 @@ class TopicIcon extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final ir = iconRender;
+
+    // The host's 3D artwork, when it recognises the icon's asset_name.
+    final asset = ir?['asset_name']?.toString();
+    if (asset != null && asset.isNotEmpty) {
+      final art = VSChat.options.topicArtwork?.call(asset, size);
+      if (art != null) return art;
+    }
+
     final url = ir?['image_url']?.toString();
     if (url != null && url.isNotEmpty) {
       return ClipRRect(
