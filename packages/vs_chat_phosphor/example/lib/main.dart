@@ -1,5 +1,5 @@
 import 'package:flutter/material.dart';
-import 'package:phosphor_flutter/phosphor_flutter.dart';
+import 'package:vs_chat_phosphor/vs_chat_phosphor.dart';
 
 import 'constants/all_icons.dart';
 

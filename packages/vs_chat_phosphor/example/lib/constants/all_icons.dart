@@ -1,7 +1,7 @@
 // Auto generated File
 // DON'T EDIT BY HAND
 
-import 'package:phosphor_flutter/phosphor_flutter.dart';
+import 'package:vs_chat_phosphor/vs_chat_phosphor.dart';
 
 abstract class AllIcons {
   static List<PhosphorIconData> get icons => allFlatIconsAsMap.values.toList();

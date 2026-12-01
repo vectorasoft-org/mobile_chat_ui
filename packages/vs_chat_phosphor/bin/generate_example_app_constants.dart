@@ -71,7 +71,7 @@ void generateExampleAppConstants(List icons) {
     (libraryBuilder) => libraryBuilder
       ..directives.addAll([
         Directive.import(
-          'package:phosphor_flutter/phosphor_flutter.dart',
+          'package:vs_chat_phosphor/vs_chat_phosphor.dart',
         ),
       ])
       ..body.add(allIconsClass),

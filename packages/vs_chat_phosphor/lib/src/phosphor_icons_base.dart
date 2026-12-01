@@ -1,13 +1,13 @@
 // Auto generated File
 // DON'T EDIT BY HAND
 
-import 'package:phosphor_flutter/src/phosphor_icon_data.dart';
-import 'package:phosphor_flutter/src/phosphor_icons_regular.dart';
-import 'package:phosphor_flutter/src/phosphor_icons_thin.dart';
-import 'package:phosphor_flutter/src/phosphor_icons_light.dart';
-import 'package:phosphor_flutter/src/phosphor_icons_bold.dart';
-import 'package:phosphor_flutter/src/phosphor_icons_fill.dart';
-import 'package:phosphor_flutter/src/phosphor_icons_duotone.dart';
+import 'package:vs_chat_phosphor/src/phosphor_icon_data.dart';
+import 'package:vs_chat_phosphor/src/phosphor_icons_regular.dart';
+import 'package:vs_chat_phosphor/src/phosphor_icons_thin.dart';
+import 'package:vs_chat_phosphor/src/phosphor_icons_light.dart';
+import 'package:vs_chat_phosphor/src/phosphor_icons_bold.dart';
+import 'package:vs_chat_phosphor/src/phosphor_icons_fill.dart';
+import 'package:vs_chat_phosphor/src/phosphor_icons_duotone.dart';
 
 /// This class helps to access the icons of all the styles. Use the specific style class to access the icons of that style:
 /// - [PhosphorIconsRegular]

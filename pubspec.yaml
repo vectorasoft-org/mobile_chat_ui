@@ -31,11 +31,10 @@ dependencies:
   video_thumbnail: ^0.5.6
   geolocator: ^14.0.2
   url_launcher: ^6.3.2
+  vs_chat_phosphor:
+    path: packages/vs_chat_phosphor
   # A chat topic's icon may be a Phosphor glyph; this bundles that font and is
   # the set the glyph names were validated against (phosphor_flutter 2.1.0).
-  phosphor_flutter:
-    path: ./packages/phosphor_flutter
-
 dev_dependencies:
   flutter_test:
     sdk: flutter

@@ -1,10 +1,10 @@
 import 'package:flutter/widgets.dart';
-import 'package:phosphor_flutter/phosphor_flutter.dart';
+import 'package:vs_chat_phosphor/vs_chat_phosphor.dart';
 
 // GENERATED - do not edit by hand.
 //
 // Runtime name-to-constant registry for Phosphor Regular. The icon definitions
-// and font assets are vendored in packages/phosphor_flutter. This adapter lets
+// and font assets are vendored in packages/vs_chat_phosphor. This adapter lets
 // topics keep storing upstream camelCase names while Flutter sees every glyph.
 // Regenerate the name references from PhosphorIconsRegular after vendor updates.
 

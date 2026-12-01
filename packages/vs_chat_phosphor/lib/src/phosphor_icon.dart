@@ -1,7 +1,7 @@
-library phosphor_flutter;
+library vs_chat_phosphor;
 
 import 'package:flutter/material.dart';
-import 'package:phosphor_flutter/phosphor_flutter.dart';
+import 'package:vs_chat_phosphor/vs_chat_phosphor.dart';
 
 class PhosphorIcon extends Icon {
   const PhosphorIcon(

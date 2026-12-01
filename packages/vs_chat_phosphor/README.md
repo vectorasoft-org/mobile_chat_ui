@@ -27,7 +27,8 @@ Add this to your `pubspec.yaml`
 
 ```yaml
 dependencies:
-  phosphor_flutter: ^any
+  vs_chat_phosphor:
+    path: packages/vs_chat_phosphor
 ```
 
 Then run the pub get command
@@ -56,7 +57,7 @@ The easiest way to use all the Phosphor Icons in your app is to use the
 
 ```dart
 // import the package
-import 'package:phosphor_flutter/phosphor_flutter.dart';
+import 'package:vs_chat_phosphor/vs_chat_phosphor.dart';
 
 // This will show the [Note Pencil] icon in its fill version
 // with a size of 30.0, green color and a semantic label for
@@ -73,7 +74,7 @@ you could also use the duotone style like this
 
 ```dart
 // import the package
-import 'package:phosphor_flutter/phosphor_flutter.dart';
+import 'package:vs_chat_phosphor/vs_chat_phosphor.dart';
 
 // This will show the [Note Pencil] icon in it's duotone version
 PhosphorIcon(
@@ -88,7 +89,7 @@ a 20% of opacity, but you can easily override that behavior with the
 
 ```dart
 // import the package
-import 'package:phosphor_flutter/phosphor_flutter.dart';
+import 'package:vs_chat_phosphor/vs_chat_phosphor.dart';
 
 // This will show the [Note Pencil] icon in it's duotone version where the
 // foreground color will be green and the background color will be yellow
@@ -174,7 +175,7 @@ You could see all the icons within the example app.
 Just clone the repository and run the next commands
 
 ```bash
-cd phosphor_flutter/example
+cd packages/vs_chat_phosphor/example
 flutter pub get
 flutter run
 ```

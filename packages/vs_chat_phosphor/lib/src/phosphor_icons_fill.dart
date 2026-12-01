@@ -1,7 +1,7 @@
 // Auto generated File
 // DON'T EDIT BY HAND
 
-import 'package:phosphor_flutter/src/phosphor_icon_data.dart';
+import 'package:vs_chat_phosphor/src/phosphor_icon_data.dart';
 import 'package:flutter/widgets.dart';
 
 @staticIconProvider

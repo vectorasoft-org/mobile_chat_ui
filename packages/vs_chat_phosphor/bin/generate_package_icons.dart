@@ -13,11 +13,11 @@ void generateMainClass(List<StyleFileData> styles) {
     ..directives.addAll([
       ...styles.map(
         (style) => Directive.export(
-          'package:phosphor_flutter/src/${style.classFileName}',
+          'package:vs_chat_phosphor/src/${style.classFileName}',
         ),
       ),
       Directive.export(
-        'package:phosphor_flutter/src/phosphor_icons_base.dart',
+        'package:vs_chat_phosphor/src/phosphor_icons_base.dart',
       ),
     ]));
 
@@ -62,11 +62,11 @@ void generateBaseClass(List icons) {
     (libraryBuilder) => libraryBuilder
       ..directives.addAll([
         Directive.import(
-          'package:phosphor_flutter/src/phosphor_icon_data.dart',
+          'package:vs_chat_phosphor/src/phosphor_icon_data.dart',
         ),
         ...styles.map(
           (style) => Directive.import(
-            'package:phosphor_flutter/src/${style.classFileName}',
+            'package:vs_chat_phosphor/src/${style.classFileName}',
           ),
         ),
       ])
@@ -138,7 +138,7 @@ void generateStyleClass(List icons, {required StyleFileData style}) {
     (libraryBuilder) => libraryBuilder
       ..directives.add(
         Directive.import(
-          'package:phosphor_flutter/src/phosphor_icon_data.dart',
+          'package:vs_chat_phosphor/src/phosphor_icon_data.dart',
         ),
       )
       ..directives.add(

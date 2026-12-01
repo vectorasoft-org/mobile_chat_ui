@@ -1,4 +1,4 @@
-library phosphor_flutter;
+library vs_chat_phosphor;
 
 import 'package:flutter/widgets.dart';
 
@@ -7,7 +7,7 @@ class PhosphorIconData extends IconData {
       : super(
           codePoint,
           fontFamily: 'Phosphor$style',
-          fontPackage: 'phosphor_flutter',
+          fontPackage: 'vs_chat_phosphor',
           matchTextDirection: true,
         );
 }
