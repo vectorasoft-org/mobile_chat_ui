@@ -213,7 +213,13 @@ class _VSChatWidgetState extends State<VSChatWidget> {
           padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
           child: Row(
             children: [
-              VSChatAvatar(label: name, color: _primary),
+              VSChatAvatar(
+                label: name,
+                color: _primary,
+                iconRender: r['icon_render'] is Map
+                    ? (r['icon_render'] as Map).cast<String, dynamic>()
+                    : null,
+              ),
               const SizedBox(width: 14),
               Expanded(
                 child: Column(
@@ -454,7 +460,7 @@ class _VSChatTopicsViewState extends State<VSChatTopicsView> {
                 _Empty(icon: Icons.topic_outlined, text: VSChat.t('noTopics')),
               for (final t in topics)
                 _Card(
-                  icon: Icons.forum_outlined,
+                  icon: VSChat.options.topicDefaultIcon,
                   iconRender: t['icon_render'] is Map
                       ? (t['icon_render'] as Map).cast<String, dynamic>()
                       : null,
@@ -570,14 +576,34 @@ class _VSChatDetailSheetState extends State<VSChatDetailSheet> {
 
 /// Initials in a tinted circle.
 class VSChatAvatar extends StatelessWidget {
-  const VSChatAvatar({super.key, required this.label, required this.color, this.size = 48});
+  const VSChatAvatar({super.key, required this.label, required this.color, this.size = 48, this.iconRender});
 
   final String label;
   final Color color;
   final double size;
 
+  /// The room's resolved topic icon, when the host sent one. Present - the
+  /// avatar IS the topic icon (3D art / picture / glyph), so the list reads by
+  /// topic at a glance, which is the whole point of the icon; absent - it falls
+  /// back to the name's initials, the way a conversation with no topic still
+  /// needs a face.
+  final Map<String, dynamic>? iconRender;
+
   @override
   Widget build(BuildContext context) {
+    final ir = iconRender;
+    if (ir != null && ir.isNotEmpty) {
+      return CircleAvatar(
+        radius: size / 2,
+        backgroundColor: color.withValues(alpha: 0.12),
+        child: TopicIcon(
+          iconRender: ir,
+          fallback: VSChat.options.topicDefaultIcon,
+          color: color,
+          size: size * 0.52,
+        ),
+      );
+    }
     final initials = label
         .trim()
         .split(RegExp(r'[\s_-]+'))

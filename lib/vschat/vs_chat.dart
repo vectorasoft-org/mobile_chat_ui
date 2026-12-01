@@ -525,6 +525,7 @@ class VSChatOptions {
     this.offline = ChatOffline.off,
     this.overlayContext,
     this.topicArtwork,
+    this.topicDefaultIcon = Icons.forum_outlined,
   })  : visitor = null,
         theme = theme ?? ChatTheme.houExpress(),
         language = language ?? (() => 'en'),
@@ -551,6 +552,7 @@ class VSChatOptions {
     this.offline = ChatOffline.off,
     this.overlayContext,
     this.topicArtwork,
+    this.topicDefaultIcon = Icons.forum_outlined,
   })  : visitor = VSChatVisitor(baseUrl: baseUrl.replaceAll(RegExp(r'/+$'), ''), key: key),
         api = _visitorApi(baseUrl.replaceAll(RegExp(r'/+$'), '')),
         authorization = null,
@@ -591,6 +593,12 @@ class VSChatOptions {
   /// falls back to the uploaded picture, then the Phosphor glyph, so the icon
   /// still draws without it.
   final VSChatTopicArtwork? topicArtwork;
+
+  /// The icon a topic (or a room in the conversation list) falls back to when
+  /// it has no icon of its own, so pickers and the list stay aligned instead of
+  /// showing a bare label. A chat/forum glyph by default; a host may point it
+  /// at its own default.
+  final IconData topicDefaultIcon;
 
   /// The role chip next to a sender's name in a room, and the colour per
   /// role. Shown when the member roster names a role;
