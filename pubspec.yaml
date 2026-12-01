@@ -33,7 +33,8 @@ dependencies:
   url_launcher: ^6.3.2
   # A chat topic's icon may be a Phosphor glyph; this bundles that font and is
   # the set the glyph names were validated against (phosphor_flutter 2.1.0).
-  phosphor_flutter: ^2.1.0
+  phosphor_flutter:
+    path: ./packages/phosphor_flutter
 
 dev_dependencies:
   flutter_test:

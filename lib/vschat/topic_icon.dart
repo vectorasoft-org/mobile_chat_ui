@@ -34,9 +34,9 @@ class TopicIcon extends StatelessWidget {
   final Color color;
   final double size;
 
-  static int? _glyphCodepoint(String? name) {
+  static IconData? _glyph(String? name) {
     if (name == null || name.isEmpty) return null;
-    return kPhosphorRegularCodepoints[name];
+    return kPhosphorRegularIcons[name];
   }
 
   @override
@@ -63,25 +63,10 @@ class TopicIcon extends StatelessWidget {
         ),
       );
     }
-    final glyphCodepoint = _glyphCodepoint(ir?['glyph']?.toString());
-    if (glyphCodepoint == null) {
-      return Icon(fallback, color: color, size: size);
-    }
-    return SizedBox(
-      width: size,
-      height: size,
-      child: Center(
-        child: Text(
-          String.fromCharCode(glyphCodepoint),
-          textScaler: TextScaler.noScaling,
-          style: TextStyle(
-            color: color,
-            fontFamily: 'packages/phosphor_flutter/PhosphorRegular',
-            fontSize: size,
-            height: 1,
-          ),
-        ),
-      ),
+    return Icon(
+      _glyph(ir?['glyph']?.toString()) ?? fallback,
+      color: color,
+      size: size,
     );
   }
 }
