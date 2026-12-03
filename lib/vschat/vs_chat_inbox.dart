@@ -54,6 +54,16 @@ class VSChatInbox {
   static final ValueNotifier<Map<String, int>> counts =
       ValueNotifier<Map<String, int>>(const {});
 
+  /// Per-channel last-activity time, epoch milliseconds, from the same socket
+  /// (`unread-summary.channels[].last_message_at`; an arriving message stamps
+  /// `now`). The conversation list sorts and archives by this, so a new
+  /// message floats its room to the top and un-archives it live. Empty until
+  /// the first summary; the list falls back to each row's `last_opened_at`.
+  static final ValueNotifier<Map<String, int>> lastAt =
+      ValueNotifier<Map<String, int>>(const {});
+
+  static int lastAtOf(String channelId) => lastAt.value[channelId] ?? 0;
+
   /// The most recent arrival, for hosts that want to draw their own attention
   /// (a custom banner, a local notification). Fires only when the count MOVES -
   /// never on the reconnect resync, never for the room on screen.
@@ -169,6 +179,7 @@ class VSChatInbox {
     _dropSocket();
     total.value = 0;
     counts.value = const {};
+    lastAt.value = const {};
   }
 
   /// The room being LOOKED at (set by [VSChat.open], cleared when it closes):
@@ -214,13 +225,18 @@ class VSChatInbox {
       }
       VSChat.options.logger.i('[inbox] summary: ${d['total']} unread');
       final next = <String, int>{};
+      final nextAt = <String, int>{};
       for (final c in (d['channels'] is List ? d['channels'] as List : const [])) {
         if (c is Map) {
-          next[c['channel_id'].toString()] =
-              int.tryParse(c['unread'].toString()) ?? 0;
+          final id = c['channel_id'].toString();
+          next[id] = int.tryParse(c['unread'].toString()) ?? 0;
+          final at = DateTime.tryParse(c['last_message_at']?.toString() ?? '')
+              ?.millisecondsSinceEpoch;
+          if (at != null) nextAt[id] = at;
         }
       }
       counts.value = next;
+      lastAt.value = nextAt;
       total.value = int.tryParse(d['total'].toString()) ?? 0;
     });
   }
@@ -242,6 +258,9 @@ class VSChatInbox {
     final next = Map<String, int>.from(counts.value);
     next[channelId] = (next[channelId] ?? 0) + 1;
     counts.value = next;
+    // Float the room to the top of the list and un-archive it.
+    lastAt.value = Map<String, int>.from(lastAt.value)
+      ..[channelId] = DateTime.now().millisecondsSinceEpoch;
     total.value = total.value + 1;
     _announce(VSChatIncoming(
       channelId: channelId,

@@ -64,6 +64,10 @@ class _VSChatWidgetState extends State<VSChatWidget> {
   late Future<List<Map<String, dynamic>>> _rooms = VSChat.conversations();
   String _query = '';
 
+  /// The active topic filter: a topic name, 'all', or 'unread'. Chips are
+  /// ordered by the topic's sort_order, then All, then Unread.
+  String _chip = 'all';
+
   Color get _primary => VSChat.options.theme.primaryColor;
 
   @override
@@ -152,29 +156,132 @@ class _VSChatWidgetState extends State<VSChatWidget> {
             if (snap.connectionState != ConnectionState.done) {
               return const Center(child: CircularProgressIndicator());
             }
-            final q = _query.toLowerCase();
-            final all = snap.data ?? const [];
-            final rooms = q.isEmpty
-                ? all
-                : all.where((r) => _searchText(r).contains(q)).toList();
-            return ListView(
-              padding: const EdgeInsets.only(bottom: 96),
-              children: [
-                if (all.length > 6) _search(),
-                if (all.isEmpty)
-                  _Empty(
-                    icon: Icons.forum_outlined,
-                    text: VSChat.t('noConversations'),
-                    action: VSChat.t('newChat'),
-                    onAction: _newChat,
-                    color: _primary,
-                  ),
-                for (final r in rooms) _roomTile(r),
-              ],
+            final all = snap.data ?? const <Map<String, dynamic>>[];
+            // Re-sort and re-filter live as the inbox socket moves counts and
+            // last-activity times: a new message floats its room to the top and
+            // un-archives it without a reopen.
+            return AnimatedBuilder(
+              animation: Listenable.merge([VSChatInbox.counts, VSChatInbox.lastAt]),
+              builder: (context, _) => _list(all),
             );
           },
         ),
       );
+
+  Widget _list(List<Map<String, dynamic>> all) {
+    final q = _query.toLowerCase();
+    // Searching overrides the chips: search the whole set, newest first.
+    if (q.isNotEmpty) {
+      final rows = all.where((r) => _searchText(r).contains(q)).toList()
+        ..sort((a, b) => _lastAtOf(b).compareTo(_lastAtOf(a)));
+      return ListView(
+        padding: const EdgeInsets.only(bottom: 96),
+        children: [
+          if (all.length > 6) _search(),
+          if (rows.isEmpty) _filteredEmpty(VSChat.t('noMatches')),
+          for (final r in rows) _roomTile(r),
+        ],
+      );
+    }
+    // The visible universe: everything host policy has not archived/resolved.
+    final base = all.where((r) => !_roomHidden(r)).toList();
+    // Chips come from the topics actually present; the active chip falls back
+    // to All when its topic has no visible rooms left.
+    final topics = _topicOrder(base);
+    final active = (_chip != 'all' && _chip != 'unread' && !topics.contains(_chip)) ? 'all' : _chip;
+    var rows = base;
+    if (active == 'unread') {
+      rows = base.where((r) => VSChatInbox.countOf('${r['channel_id']}') > 0).toList();
+    } else if (active != 'all') {
+      rows = base.where((r) => _topicOf(r) == active).toList();
+    }
+    rows = rows.toList()..sort((a, b) => _lastAtOf(b).compareTo(_lastAtOf(a)));
+    return ListView(
+      padding: const EdgeInsets.only(bottom: 96),
+      children: [
+        if (all.length > 6) _search(),
+        if (all.isEmpty)
+          _Empty(
+            icon: Icons.forum_outlined,
+            text: VSChat.t('noConversations'),
+            action: VSChat.t('newChat'),
+            onAction: _newChat,
+            color: _primary,
+          ),
+        if (topics.length >= 2) _chips(topics, active),
+        if (rows.isEmpty && all.isNotEmpty) _filteredEmpty(VSChat.t('noConversations')),
+        for (final r in rows) _roomTile(r),
+      ],
+    );
+  }
+
+  Widget _filteredEmpty(String text) => Padding(
+        padding: const EdgeInsets.all(28),
+        child: Center(child: Text(text, style: const TextStyle(color: Colors.black54))),
+      );
+
+  /// Topic names present in [base], ordered by the topic's sort_order then name.
+  List<String> _topicOrder(List<Map<String, dynamic>> base) {
+    final sort = <String, int>{};
+    for (final r in base) {
+      final nm = _topicOf(r);
+      if (nm.isNotEmpty) {
+        sort.putIfAbsent(nm, () => (r['topic_sort'] as num?)?.toInt() ?? 9999);
+      }
+    }
+    return sort.keys.toList()
+      ..sort((a, b) {
+        final s = sort[a]!.compareTo(sort[b]!);
+        return s != 0 ? s : a.compareTo(b);
+      });
+  }
+
+  Widget _chips(List<String> topics, String active) {
+    final ids = <MapEntry<String, String>>[
+      for (final t in topics) MapEntry(t, t),
+      MapEntry('all', VSChat.t('all')),
+      MapEntry('unread', VSChat.t('unread')),
+    ];
+    return SingleChildScrollView(
+      scrollDirection: Axis.horizontal,
+      padding: const EdgeInsets.fromLTRB(12, 8, 12, 10),
+      child: Row(
+        children: [
+          for (final e in ids)
+            Padding(
+              padding: const EdgeInsets.only(right: 7),
+              child: Material(
+                key: const ValueKey('vschat-chip'),
+                color: active == e.key ? _primary : Colors.white,
+                shape: StadiumBorder(
+                  side: BorderSide(
+                    color: active == e.key ? _primary : Colors.black.withValues(alpha: 0.14),
+                    width: 0.7,
+                  ),
+                ),
+                child: InkWell(
+                  customBorder: const StadiumBorder(),
+                  onTap: () => setState(
+                      () => _chip = (active == e.key && e.key != 'all') ? 'all' : e.key),
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 7),
+                    child: Text(
+                      e.value,
+                      style: TextStyle(
+                        fontSize: 14.5,
+                        height: 1.25,
+                        fontWeight: active == e.key ? FontWeight.w600 : FontWeight.w500,
+                        color: active == e.key ? Colors.white : Colors.black87,
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            ),
+        ],
+      ),
+    );
+  }
 
   Widget _search() => Padding(
         padding: const EdgeInsets.fromLTRB(12, 12, 12, 4),
@@ -188,23 +295,119 @@ class _VSChatWidgetState extends State<VSChatWidget> {
             isDense: true,
             border: OutlineInputBorder(
               borderRadius: BorderRadius.circular(14),
-              borderSide: BorderSide.none,
+              borderSide: BorderSide(color: Colors.black.withValues(alpha: 0.14), width: 0.7),
+            ),
+            enabledBorder: OutlineInputBorder(
+              borderRadius: BorderRadius.circular(14),
+              borderSide: BorderSide(color: Colors.black.withValues(alpha: 0.14), width: 0.7),
+            ),
+            focusedBorder: OutlineInputBorder(
+              borderRadius: BorderRadius.circular(14),
+              borderSide: BorderSide(color: _primary, width: 1),
             ),
           ),
         ),
       );
 
+
+  /// A room ABOUT a thing (a package, an order) carries context; a desk room
+  /// (Customer service, General) does not. Used only to pick the title/subtitle.
+  static bool _isSubject(Map<String, dynamic> r) {
+    final c = r['context'];
+    return c is Map && c.values.any((v) => v != null && '$v'.isNotEmpty && v is! Map && v is! List);
+  }
+
+  /// The topic a room belongs to, by display name (also the chip label).
+  static String _topicOf(Map<String, dynamic> r) =>
+      (r['topic_name'] ?? r['channel_type'] ?? '').toString();
+
+  /// Newest-activity key, epoch ms: the socket's last_message_at once known,
+  /// else the row's own last_opened_at - so the list sorts sensibly before the
+  /// socket resyncs.
+  static int _lastAtOf(Map<String, dynamic> r) {
+    final live = VSChatInbox.lastAtOf(r['channel_id'].toString());
+    if (live > 0) return live;
+    return DateTime.tryParse(r['last_opened_at']?.toString() ?? '')?.millisecondsSinceEpoch ?? 0;
+  }
+
+  /// Host policy ONLY. A resolved room stays hidden until a newer message
+  /// reopens it; a room idle past its topic's auto_archive_days drops out
+  /// unless it is unread. A host that sends neither field hides nothing.
+  static bool _roomHidden(Map<String, dynamic> r) {
+    final lastAt = _lastAtOf(r);
+    final resolved = r['resolved_at'];
+    if (resolved != null && '$resolved'.isNotEmpty) {
+      final rAt = DateTime.tryParse('$resolved')?.millisecondsSinceEpoch ?? 0;
+      if (!(lastAt > rAt)) return true;
+    }
+    final days = (r['auto_archive_days'] as num?)?.toInt();
+    if (days != null &&
+        days > 0 &&
+        VSChatInbox.countOf(r['channel_id'].toString()) == 0 &&
+        lastAt > 0 &&
+        (DateTime.now().millisecondsSinceEpoch - lastAt) > days * 86400000) {
+      return true;
+    }
+    return false;
+  }
+
+  /// Mark a conversation done (staff/CS only; the host sets [canResolve]). The
+  /// row is stamped resolved locally so it drops out at once; a failure reverts
+  /// it. A later customer message reopens it via the live last_message_at.
+  Future<void> _markDone(Map<String, dynamic> r) async {
+    final prev = r['resolved_at'];
+    setState(() => r['resolved_at'] = DateTime.now().toUtc().toIso8601String());
+    final ok = await VSChat.resolve(r['channel_id'].toString());
+    if (!ok && mounted) {
+      setState(() {
+        if (prev == null) {
+          r.remove('resolved_at');
+        } else {
+          r['resolved_at'] = prev;
+        }
+      });
+      final notify = VSChat.options.notify;
+      if (notify != null) await notify(context, VSChat.t('openFailed'));
+    }
+  }
+
+  /// A subject room reads "6B01259649" over "Receiver · phone": the code is
+  /// what people look for, the name and phone say whose it is. Raw ids and the
+  /// status number are noise and never shown.
+  static String _title(Map<String, dynamic> r) {
+    final c = r['context'];
+    final qr = _isSubject(r) && c is Map ? c['qr_code'] : null;
+    return (qr != null && '$qr'.isNotEmpty ? '$qr' : (r['name'] ?? r['channel_id'])).toString();
+  }
+
+  static String _sub(Map<String, dynamic> r) {
+    final c = r['context'];
+    if (c is! Map || !_isSubject(r)) return '';
+    bool ok(Object? v) => v != null && '$v'.isNotEmpty && v is! Map && v is! List;
+    final pick = [c['receiver_name'], c['receiver_phone']].where(ok);
+    if (pick.isNotEmpty) return pick.join(' · ');
+    return c.entries
+        .where((e) => !RegExp(r'(^|_)id$').hasMatch('${e.key}') && e.key != 'qr_code' && ok(e.value))
+        .map((e) => '${e.value}')
+        .take(2)
+        .join(' · ');
+  }
+
   Widget _roomTile(Map<String, dynamic> r) {
-    final name = (r['name'] ?? r['channel_id']).toString();
-    final sub = _contextLine(r['context']);
+    final name = _title(r);
+    final sub = _sub(r);
     final channelId = r['channel_id'].toString();
+    final topic = _topicOf(r);
+    // Flat list: the topic is the row's at-a-glance tag (grouping is gone).
+    final showTag = topic.isNotEmpty && topic != name;
+    final n = VSChatInbox.countOf(channelId);
     return Material(
       color: Colors.white,
       child: InkWell(
         onTap: () async {
           await VSChat.reopen(
             context,
-            r['channel_id'].toString(),
+            channelId,
             presentation: widget.presentation,
           );
           if (mounted) _reload();
@@ -216,6 +419,7 @@ class _VSChatWidgetState extends State<VSChatWidget> {
               VSChatAvatar(
                 label: name,
                 color: _primary,
+                size: 48,
                 iconRender: r['icon_render'] is Map
                     ? (r['icon_render'] as Map).cast<String, dynamic>()
                     : null,
@@ -225,11 +429,32 @@ class _VSChatWidgetState extends State<VSChatWidget> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text(
-                      name,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w600),
+                    Row(
+                      children: [
+                        Flexible(
+                          child: Text(
+                            name,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w600),
+                          ),
+                        ),
+                        if (showTag) ...[
+                          const SizedBox(width: 6),
+                          Container(
+                            padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 1.5),
+                            decoration: BoxDecoration(
+                              color: const Color(0xFFF1F2F4),
+                              borderRadius: BorderRadius.circular(8),
+                            ),
+                            child: Text(
+                              topic,
+                              style: const TextStyle(
+                                  fontSize: 11.5, fontWeight: FontWeight.w600, color: Colors.black87),
+                            ),
+                          ),
+                        ],
+                      ],
                     ),
                     if (sub.isNotEmpty) ...[
                       const SizedBox(height: 3),
@@ -237,7 +462,7 @@ class _VSChatWidgetState extends State<VSChatWidget> {
                         sub,
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(color: Colors.black54, fontSize: 13),
+                        style: const TextStyle(color: Colors.black87, fontSize: 13),
                       ),
                     ],
                   ],
@@ -248,32 +473,38 @@ class _VSChatWidgetState extends State<VSChatWidget> {
                 crossAxisAlignment: CrossAxisAlignment.end,
                 children: [
                   Text(
-                    _when(r['last_opened_at']?.toString()),
-                    style: const TextStyle(color: Colors.black45, fontSize: 12),
+                    _whenFromMs(_lastAtOf(r)),
+                    style: const TextStyle(color: Colors.black87, fontSize: 12),
                   ),
-                  // Live unread for THIS room (zeroes when any session reads it).
-                  ValueListenableBuilder<Map<String, int>>(
-                    valueListenable: VSChatInbox.counts,
-                    builder: (_, counts, child) {
-                      final n = counts[channelId] ?? 0;
-                      if (n == 0) return const SizedBox(height: 4);
-                      return Container(
-                        margin: const EdgeInsets.only(top: 4),
-                        padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
-                        decoration: BoxDecoration(
-                          color: _primary,
-                          borderRadius: BorderRadius.circular(10),
-                        ),
-                        child: Text(
-                          n > 99 ? '99+' : '$n',
-                          style: const TextStyle(
-                              color: Colors.white, fontSize: 11.5, fontWeight: FontWeight.w700),
-                        ),
-                      );
-                    },
-                  ),
+                  if (n > 0)
+                    Container(
+                      margin: const EdgeInsets.only(top: 4),
+                      padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
+                      decoration: BoxDecoration(
+                        color: _primary,
+                        borderRadius: BorderRadius.circular(10),
+                      ),
+                      child: Text(
+                        n > 99 ? '99+' : '$n',
+                        style: const TextStyle(
+                            color: Colors.white, fontSize: 11.5, fontWeight: FontWeight.w700),
+                      ),
+                    )
+                  else
+                    const SizedBox(height: 4),
                 ],
               ),
+              // Staff/CS only (host sets canResolve): mark the thread handled.
+              if (VSChat.options.canResolve) ...[
+                const SizedBox(width: 2),
+                IconButton(
+                  icon: const Icon(Icons.check_circle_outline, size: 22),
+                  color: Colors.black38,
+                  visualDensity: VisualDensity.compact,
+                  tooltip: VSChat.t('markDone'),
+                  onPressed: () => _markDone(r),
+                ),
+              ],
             ],
           ),
         ),
@@ -290,6 +521,10 @@ class _VSChatWidgetState extends State<VSChatWidget> {
 
   static String _searchText(Map<String, dynamic> r) =>
       '${r['name'] ?? ''} ${r['channel_id']} ${_contextLine(r['context'])}'.toLowerCase();
+
+  /// [_when] from an epoch-ms time (the live last-activity key).
+  static String _whenFromMs(int ms) =>
+      ms <= 0 ? '' : _when(DateTime.fromMillisecondsSinceEpoch(ms).toUtc().toIso8601String());
 
   /// Today: 14:05. This year: 09-24. Older: 2025-12-31.
   static String _when(String? at) {
@@ -676,7 +911,7 @@ class _Card extends StatelessWidget {
                     children: [
                       Text(title, style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w600, color: Color(0xFF1C1A19))),
                       if (subtitle != null && subtitle!.isNotEmpty)
-                        Text(subtitle!, style: const TextStyle(color: Colors.black54, fontSize: 13)),
+                        Text(subtitle!, style: const TextStyle(color: Colors.black87, fontSize: 13)),
                     ],
                   ),
                 ),
@@ -703,7 +938,7 @@ class _Empty extends StatelessWidget {
         child: Column(children: [
           Icon(icon, size: 64, color: Colors.black26),
           const SizedBox(height: 12),
-          Text(text, style: const TextStyle(color: Colors.black54, fontSize: 15)),
+          Text(text, style: const TextStyle(color: Colors.black87, fontSize: 15)),
           if (action != null) ...[
             const SizedBox(height: 16),
             FilledButton(

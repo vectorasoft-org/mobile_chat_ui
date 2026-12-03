@@ -140,6 +140,20 @@ class VSChat {
     return _list(await post(options.endpoints.conversations, {}));
   }
 
+  /// Mark a conversation done (or reopen it). Staff/CS only — the host both
+  /// gates the route and sets [VSChatOptions.canResolve]. A later customer
+  /// message reopens it on its own (the list compares the live last_message_at
+  /// against resolved_at), so this is the deliberate "handled" case. Returns
+  /// whether the host accepted it. No-op in visitor mode.
+  static Future<bool> resolve(String channelId, {bool resolved = true}) async {
+    if (options.visitor != null || channelId.isEmpty) return false;
+    final res = await post(options.endpoints.resolve, {
+      'channel_id': channelId,
+      'resolved': resolved ? 1 : 0,
+    });
+    return res['status'] == 'OK';
+  }
+
   /// The topics this user may start a chat about.
   static Future<List<Map<String, dynamic>>> topics() async {
     if (options.visitor != null) return _visitorTopics();
@@ -518,6 +532,7 @@ class VSChatOptions {
     this.presentation = VSChatPresentation.page,
     this.sheetInitialSize = 0.6,
     this.confirmStart = true,
+    this.canResolve = false,
     this.confirm,
     this.notify,
     this.alerts = const VSChatAlerts(),
@@ -558,6 +573,7 @@ class VSChatOptions {
         authorization = null,
         endpoints = const VSChatEndpoints(),
         confirmStart = false,
+        canResolve = false,
         confirm = null,
         theme = theme ?? ChatTheme.houExpress(),
         language = language ?? (() => 'en'),
@@ -636,6 +652,13 @@ class VSChatOptions {
   /// Ask Yes/No before [VSChat.start] opens a room.
   final bool confirmStart;
 
+  /// May this signed-in user mark a conversation done? A per-user call the host
+  /// makes (Customer Service / staff only) and passes in; the list shows the
+  /// "done" action only when it is true. Resolution and auto-archiving are host
+  /// policy: a host that leaves this false, and sends no `auto_archive_days` /
+  /// `resolved_at` on its rows, gets exactly today's behaviour.
+  final bool canResolve;
+
   /// The host's own Yes/No dialog; resolves true for Yes.
   final Future<bool?> Function(BuildContext context, String message)? confirm;
 
@@ -704,11 +727,16 @@ class VSChatEndpoints {
     this.conversations = '/chat/conversations',
     this.members = '/chat/members',
     this.token = '/chat/token',
+    this.resolve = '/chat/resolve',
   });
 
   final String topics;
   final String openChannel;
   final String openConversation;
+
+  /// `{channel_id, resolved}` -> marks a conversation done (or reopens it).
+  /// Staff/CS only; the host gates it and also drives [VSChatOptions.canResolve].
+  final String resolve;
 
   /// `{}` -> `{base_url, api_key, user_id, token}`: the caller's own inbox
   /// credentials, no channel involved - [VSChatInbox]'s socket connects with
