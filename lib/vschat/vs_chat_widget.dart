@@ -280,15 +280,16 @@ class _VSChatWidgetState extends State<VSChatWidget> {
     required Color glow,
     required VoidCallback onTap,
   }) {
-    return AnimatedContainer(
+    // A plain Container, NOT AnimatedContainer: the implicit decoration tween
+    // is the only thing that lerps two ShapeDecorations, and a mid-tween frame
+    // that carries both color AND gradient trips ShapeDecoration's assert — the
+    // red-error flicker on every tap. Rebuilding the decoration fresh each
+    // frame has no tween and so can never construct an invalid one. The fill
+    // change is instant; the text still animates (AnimatedDefaultTextStyle is
+    // lerp-safe). Still gradient-only, defensively.
+    return Container(
       key: key,
-      duration: const Duration(milliseconds: 220),
-      curve: Curves.easeOutCubic,
       decoration: ShapeDecoration(
-        // Always a gradient, never `color`: AnimatedContainer lerps the two
-        // decorations, and a frame that carried both color AND gradient would
-        // trip ShapeDecoration's assert (the red-flicker bug). Idle is a
-        // barely-there white gradient so only the gradient interpolates.
         gradient: selected
             ? LinearGradient(
                 begin: Alignment.topCenter,
