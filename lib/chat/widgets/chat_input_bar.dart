@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../config/chat_capabilities.dart';
 import 'chat_input_actions.dart';
 import 'chat_input_content.dart';
 import 'record_button_v2.dart';
@@ -56,19 +57,32 @@ class ChatInputBar extends StatelessWidget {
     // One source of truth for what the bar offers: an empty field offers
     // voice, a field with text offers send. Nothing swaps on focus, so the
     // row never jumps while the keyboard opens.
+    return ValueListenableBuilder<ChatCapabilities>(
+      valueListenable: ChatCapabilities.current,
+      builder: (context, caps, _) => _bar(context, caps),
+    );
+  }
+
+  /// [attachmentsEnabled] is the HOST's switch (a visitor has no upload route);
+  /// the plan can only narrow it further, never widen it.
+  Widget _bar(BuildContext context, ChatCapabilities caps) {
+    final showPlus = attachmentsEnabled && caps.anyAttachmentKind;
+    final micAllowed = attachmentsEnabled && caps.voiceMessages;
     return ValueListenableBuilder<TextEditingValue>(
       valueListenable: textController,
       builder: (context, value, _) {
         final hasText = value.text.trim().isNotEmpty;
         final busyRecording = isRecording || hasPendingRecording;
-        final showSend = hasText || busyRecording || !attachmentsEnabled;
-        final showMic = attachmentsEnabled && (!hasText || busyRecording);
+        final showSend = hasText || busyRecording || !micAllowed;
+        final showMic = micAllowed && (!hasText || busyRecording);
 
         return Row(
           crossAxisAlignment: CrossAxisAlignment.end,
           children: [
-            if (attachmentsEnabled)
+            if (showPlus)
               ChatInputActions(
+                allowMedia: caps.attachments,
+                allowLocation: caps.location,
                 onPickFile: onPickFile,
                 onPickImage: onPickImage,
                 onTakePhoto: onTakePhoto,

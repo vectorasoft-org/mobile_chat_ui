@@ -1,4 +1,5 @@
 import 'package:cached_network_image/cached_network_image.dart';
+import '../config/chat_capabilities.dart';
 import 'package:flutter/material.dart';
 
 import '../config/chat_config.dart';
@@ -80,11 +81,12 @@ class _ChatSharedPageState extends State<ChatSharedPage> {
   @override
   Widget build(BuildContext context) {
     final theme = widget.adapter.currentTheme;
+    final showMembers = ChatCapabilities.current.value.membersTab;
     return ChatThemeProvider(
       theme: theme,
       child: DefaultTabController(
-        length: 3,
-        initialIndex: widget.initialTab.index,
+        length: showMembers ? 3 : 2,
+        initialIndex: widget.initialTab.index.clamp(0, showMembers ? 2 : 1),
         child: Scaffold(
           backgroundColor: const Color(0xFFF6F7F9),
           body: NestedScrollView(
@@ -110,7 +112,7 @@ class _ChatSharedPageState extends State<ChatSharedPage> {
                   tabs: [
                     Tab(text: _t('media')),
                     Tab(text: _t('files')),
-                    Tab(text: _t('members')),
+                    if (showMembers) Tab(text: _t('members')),
                   ],
                 ),
               ),
@@ -124,7 +126,7 @@ class _ChatSharedPageState extends State<ChatSharedPage> {
                   children: [
                     _mediaTab(shared.media),
                     _filesTab(shared.files),
-                    _membersTab(),
+                    if (showMembers) _membersTab(),
                   ],
                 );
               },

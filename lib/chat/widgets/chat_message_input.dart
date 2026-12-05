@@ -1,4 +1,6 @@
 import 'package:flutter/material.dart';
+import '../config/chat_capabilities.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
 import '../config/chat_theme_provider.dart';
 import '../services/chat_localizations.dart';
@@ -56,6 +58,11 @@ class _ChatMessageInputState extends State<ChatMessageInput> {
       minLines: 1,
       maxLines: 5,
       textCapitalization: TextCapitalization.sentences,
+      // The plan's message_max_len, counted in code points like the server does.
+      inputFormatters: [
+        if (ChatCapabilities.current.value.messageMaxLen > 0)
+          _RuneLimit(ChatCapabilities.current.value.messageMaxLen),
+      ],
       keyboardType: TextInputType.multiline,
       textInputAction: TextInputAction.newline,
       cursorColor: theme.primaryColor,
@@ -83,5 +90,19 @@ class _ChatMessageInputState extends State<ChatMessageInput> {
         focusedBorder: capsule(theme.inputBorderFocused, 1.5),
       ),
     );
+  }
+}
+
+/// Caps input at [max] code points - the unit chat-service counts - rather
+/// than grapheme clusters, so a Khmer message cannot pass the field and then
+/// be refused by the server.
+class _RuneLimit extends TextInputFormatter {
+  final int max;
+  const _RuneLimit(this.max);
+
+  @override
+  TextEditingValue formatEditUpdate(TextEditingValue old, TextEditingValue next) {
+    if (next.text.runes.length <= max) return next;
+    return old;
   }
 }

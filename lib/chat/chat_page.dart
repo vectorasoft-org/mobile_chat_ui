@@ -1,4 +1,5 @@
 import 'dart:io';
+import 'config/chat_capabilities.dart';
 import 'dart:async';
 import 'dart:math';
 import 'dart:convert';
@@ -482,7 +483,8 @@ class _ChatViewState extends State<ChatView> {
         }
       },
       onDelete: (message) {
-        _deleteMessage(message);
+        // The plan decides; the server refuses a delete outside it anyway.
+        if (ChatCapabilities.current.value.editDelete) _deleteMessage(message);
       },
     );
 
@@ -1994,6 +1996,8 @@ class _ChatViewState extends State<ChatView> {
   /// Show a bottom modal with actions for a message (e.g. delete)
   void _showMessageActions(Message message) {
     if (message.isSending) return;
+    final canDelete = ChatCapabilities.current.value.editDelete;
+    if (!canDelete && (message.text == null || message.text!.isEmpty)) return;
 
     showModalBottomSheet(
       context: context,
@@ -2021,8 +2025,9 @@ class _ChatViewState extends State<ChatView> {
                     _copyMessageText(message.text!);
                   },
                 ),
-              ListTile(
-                leading: const Icon(Icons.delete_outline),
+              if (canDelete)
+                ListTile(
+                  leading: const Icon(Icons.delete_outline),
                 title: Text(
                   ChatLocalizations.deleteMessage(context),
                   style: TextStyle(fontSize: 16.sp),

@@ -1,4 +1,5 @@
 import 'dart:async';
+import '../chat/config/chat_capabilities.dart';
 import 'dart:convert';
 
 import 'package:dio/dio.dart';
@@ -177,6 +178,9 @@ class VSChat {
     if (o.offline.enabled) {
       OfflineStore.noteIdentity(o.storage, session['user_id']?.toString());
     }
+    // The visitor plane hands the plan over with the session; the member path
+    // gets it from the socket's `capabilities` event on connect.
+    if (session['capabilities'] != null) ChatCapabilities.apply(session['capabilities']);
     final config = ChatConfig(
       // Uploads and file bytes go through the host (/chat/resource).
       baseUrl: dio.options.baseUrl.replaceAll(RegExp(r'/+$'), ''),

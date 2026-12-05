@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../chat/config/chat_capabilities.dart';
 import 'topic_icon.dart';
 import 'vs_chat.dart';
 import 'vs_chat_inbox.dart';
@@ -208,7 +209,8 @@ class _VSChatWidgetState extends State<VSChatWidget> {
             onAction: _newChat,
             color: _primary,
           ),
-        if (topics.length >= 2) _chips(topics, active),
+        if (topics.length >= 2 && ChatCapabilities.current.value.topics)
+          _chips(topics, active),
         if (rows.isEmpty && all.isNotEmpty) _filteredEmpty(VSChat.t('noConversations')),
         for (final r in rows) _roomTile(r),
       ],

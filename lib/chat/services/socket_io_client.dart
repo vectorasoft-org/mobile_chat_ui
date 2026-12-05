@@ -1,4 +1,5 @@
 import 'package:flutter/foundation.dart';
+import '../config/chat_capabilities.dart';
 import 'package:vs_chat_flutter/chat/config/chat_config.dart';
 import 'package:socket_io_client/socket_io_client.dart' as IO;
 import 'package:vs_chat_flutter/chat/models.dart';
@@ -76,6 +77,8 @@ class StreamChatSocketIoClient {
     _socket!.onConnect((_) => online.value = true);
     _socket!.onDisconnect((_) => online.value = false);
     _socket!.onConnectError((_) => online.value = false);
+    // The app's plan (chat-service capabilities/): sent on every (re)connect.
+    _socket!.on('capabilities', ChatCapabilities.apply);
     _socket!.on('new-message', _handleNewMessage);
     // Plural: the server emits 'deleted-messages' (one event, many ids).
     // The singular name meant mobile never saw a delete.

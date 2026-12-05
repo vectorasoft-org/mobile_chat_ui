@@ -24,12 +24,18 @@ class ChatInputActions extends StatelessWidget {
   final VoidCallback onTakePhoto;
   final VoidCallback onPickLocation;
 
+  /// Photo / camera / file, and location, as the plan allows.
+  final bool allowMedia;
+  final bool allowLocation;
+
   const ChatInputActions({
     super.key,
     required this.onPickFile,
     required this.onPickImage,
     required this.onTakePhoto,
     required this.onPickLocation,
+    this.allowMedia = true,
+    this.allowLocation = true,
   });
 
   @override
@@ -73,7 +79,11 @@ class ChatInputActions extends StatelessWidget {
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
       ),
-      builder: (sheetContext) => _AttachmentSheet(theme: theme),
+      builder: (sheetContext) => _AttachmentSheet(
+        theme: theme,
+        allowMedia: allowMedia,
+        allowLocation: allowLocation,
+      ),
     );
     if (choice == null) return;
     switch (choice) {
@@ -118,7 +128,14 @@ class _PlusPainter extends CustomPainter {
 class _AttachmentSheet extends StatelessWidget {
   final ChatTheme theme;
 
-  const _AttachmentSheet({required this.theme});
+  final bool allowMedia;
+  final bool allowLocation;
+
+  const _AttachmentSheet({
+    required this.theme,
+    required this.allowMedia,
+    required this.allowLocation,
+  });
 
   @override
   Widget build(BuildContext context) {
@@ -140,13 +157,16 @@ class _AttachmentSheet extends StatelessWidget {
             const SizedBox(height: 14),
             Row(
               children: [
-                _tile(context, Icons.photo_outlined, 'attachPhoto', 'image'),
-                _tile(context, Icons.photo_camera_outlined, 'attachCamera',
-                    'camera'),
-                _tile(context, Icons.description_outlined, 'attachFile',
-                    'file'),
-                _tile(context, Icons.location_on_outlined, 'attachLocation',
-                    'location'),
+                if (allowMedia) ...[
+                  _tile(context, Icons.photo_outlined, 'attachPhoto', 'image'),
+                  _tile(context, Icons.photo_camera_outlined, 'attachCamera',
+                      'camera'),
+                  _tile(context, Icons.description_outlined, 'attachFile',
+                      'file'),
+                ],
+                if (allowLocation)
+                  _tile(context, Icons.location_on_outlined, 'attachLocation',
+                      'location'),
               ],
             ),
           ],
