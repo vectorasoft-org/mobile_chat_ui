@@ -242,43 +242,95 @@ class _VSChatWidgetState extends State<VSChatWidget> {
       MapEntry('all', VSChat.t('all')),
       MapEntry('unread', VSChat.t('unread')),
     ];
+    final hsl = HSLColor.fromColor(_primary);
+    final deep = hsl.withLightness((hsl.lightness - 0.09).clamp(0.0, 1.0)).toColor();
+    final glow = hsl.withLightness((hsl.lightness + 0.07).clamp(0.0, 1.0)).toColor();
     return SingleChildScrollView(
       scrollDirection: Axis.horizontal,
-      padding: const EdgeInsets.fromLTRB(12, 8, 12, 10),
+      physics: const BouncingScrollPhysics(),
+      padding: const EdgeInsets.fromLTRB(12, 10, 12, 12),
       child: Row(
         children: [
           for (final e in ids)
             Padding(
-              padding: const EdgeInsets.only(right: 7),
-              child: Material(
+              padding: const EdgeInsets.only(right: 8),
+              child: _pill(
                 key: const ValueKey('vschat-chip'),
-                color: active == e.key ? _primary : Colors.white,
-                shape: StadiumBorder(
-                  side: BorderSide(
-                    color: active == e.key ? _primary : Colors.black.withValues(alpha: 0.14),
-                    width: 0.7,
-                  ),
-                ),
-                child: InkWell(
-                  customBorder: const StadiumBorder(),
-                  onTap: () => setState(
-                      () => _chip = (active == e.key && e.key != 'all') ? 'all' : e.key),
-                  child: Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 7),
-                    child: Text(
-                      e.value,
-                      style: TextStyle(
-                        fontSize: 14.5,
-                        height: 1.25,
-                        fontWeight: active == e.key ? FontWeight.w600 : FontWeight.w500,
-                        color: active == e.key ? Colors.white : Colors.black87,
-                      ),
-                    ),
-                  ),
-                ),
+                label: e.value,
+                selected: active == e.key,
+                deep: deep,
+                glow: glow,
+                onTap: () => setState(
+                    () => _chip = (active == e.key && e.key != 'all') ? 'all' : e.key),
               ),
             ),
         ],
+      ),
+    );
+  }
+
+  /// One filter pill. Selected: a soft top-to-bottom gradient of the brand
+  /// colour with a tinted glow beneath and a hairline highlight; idle: white
+  /// with a faint border and a barely-there lift. The state change animates.
+  Widget _pill({
+    required Key key,
+    required String label,
+    required bool selected,
+    required Color deep,
+    required Color glow,
+    required VoidCallback onTap,
+  }) {
+    return AnimatedContainer(
+      key: key,
+      duration: const Duration(milliseconds: 220),
+      curve: Curves.easeOutCubic,
+      decoration: ShapeDecoration(
+        gradient: selected
+            ? LinearGradient(
+                begin: Alignment.topCenter,
+                end: Alignment.bottomCenter,
+                colors: [glow, deep],
+              )
+            : null,
+        color: selected ? null : Colors.white,
+        shape: StadiumBorder(
+          side: BorderSide(
+            color: selected
+                ? Colors.white.withValues(alpha: 0.28)
+                : Colors.black.withValues(alpha: 0.12),
+            width: selected ? 1 : 0.8,
+          ),
+        ),
+        shadows: [
+          BoxShadow(
+            color: selected
+                ? _primary.withValues(alpha: 0.38)
+                : Colors.black.withValues(alpha: 0.05),
+            blurRadius: selected ? 12 : 4,
+            offset: Offset(0, selected ? 4 : 1),
+          ),
+        ],
+      ),
+      child: Material(
+        type: MaterialType.transparency,
+        child: InkWell(
+          customBorder: const StadiumBorder(),
+          onTap: onTap,
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 8),
+            child: AnimatedDefaultTextStyle(
+              duration: const Duration(milliseconds: 220),
+              style: TextStyle(
+                fontSize: 14.5,
+                height: 1.25,
+                letterSpacing: selected ? 0.2 : 0,
+                fontWeight: selected ? FontWeight.w700 : FontWeight.w600,
+                color: selected ? Colors.white : const Color(0xFF14171C),
+              ),
+              child: Text(label),
+            ),
+          ),
+        ),
       ),
     );
   }
