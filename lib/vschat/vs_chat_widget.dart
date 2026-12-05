@@ -285,14 +285,21 @@ class _VSChatWidgetState extends State<VSChatWidget> {
       duration: const Duration(milliseconds: 220),
       curve: Curves.easeOutCubic,
       decoration: ShapeDecoration(
+        // Always a gradient, never `color`: AnimatedContainer lerps the two
+        // decorations, and a frame that carried both color AND gradient would
+        // trip ShapeDecoration's assert (the red-flicker bug). Idle is a
+        // barely-there white gradient so only the gradient interpolates.
         gradient: selected
             ? LinearGradient(
                 begin: Alignment.topCenter,
                 end: Alignment.bottomCenter,
                 colors: [glow, deep],
               )
-            : null,
-        color: selected ? null : Colors.white,
+            : const LinearGradient(
+                begin: Alignment.topCenter,
+                end: Alignment.bottomCenter,
+                colors: [Colors.white, Color(0xFFF4F5F7)],
+              ),
         shape: StadiumBorder(
           side: BorderSide(
             color: selected
