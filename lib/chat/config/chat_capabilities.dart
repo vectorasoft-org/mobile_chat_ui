@@ -31,6 +31,13 @@ class ChatCapabilities {
   final bool readReceipts;
   final bool presence;
 
+  // appearance customization - the "feature axis of offer". The CAPABILITY
+  // (may this app's users restyle their chat) is sold per plan; the CHOICE
+  // itself lives on the device (see ChatAppearance), never on the server.
+  final bool customBackground;
+  final bool bubbleStyle;
+  final bool customFont;
+
   // limits (0 = unlimited where noted)
   final int maxRespondents;
   final int historyDays;
@@ -55,6 +62,9 @@ class ChatCapabilities {
     this.typing = false,
     this.readReceipts = false,
     this.presence = false,
+    this.customBackground = false,
+    this.bubbleStyle = false,
+    this.customFont = false,
     this.maxRespondents = 0,
     this.historyDays = 0,
     this.messageMaxLen = 0,
@@ -79,6 +89,9 @@ class ChatCapabilities {
     typing: true,
     readReceipts: true,
     presence: true,
+    customBackground: true,
+    bubbleStyle: true,
+    customFont: true,
   );
 
   /// Tolerant: anything that is not a map yields [legacy] (no plan info);
@@ -110,6 +123,9 @@ class ChatCapabilities {
       typing: b('typing'),
       readReceipts: b('read_receipts'),
       presence: b('presence'),
+      customBackground: b('custom_background'),
+      bubbleStyle: b('bubble_style'),
+      customFont: b('custom_font'),
       maxRespondents: n('max_respondents'),
       historyDays: n('history_days'),
       messageMaxLen: n('message_max_len'),
@@ -144,7 +160,7 @@ class ChatCapabilities {
       '${[
         attachments, dragDrop, voiceMessages, location, reactions, mention, pin,
         editDelete, search, topics, membersTab, userCreatedChannels, typing,
-        readReceipts, presence,
+        readReceipts, presence, customBackground, bubbleStyle, customFont,
       ].map((e) => e ? 1 : 0).join()}, '
       '$maxRespondents/$historyDays/$messageMaxLen/$fileMaxMb/$ratePerMin)';
 }

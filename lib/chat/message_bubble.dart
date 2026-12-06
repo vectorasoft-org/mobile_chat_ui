@@ -1,7 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
+import 'config/chat_appearance.dart';
 import 'config/chat_theme_provider.dart';
 import 'models.dart';
+import 'reply_envelope.dart';
 import 'widgets/media_gallery_widget.dart';
 import 'widgets/file_list_widget.dart';
 
@@ -56,6 +58,31 @@ class MessageBubble extends StatelessWidget {
     final theme = ChatThemeProvider.of(context);
     final hasAttachments = message.attachments != null;
 
+    // The reader's personal appearance choice (device-local). The whole chat
+    // subtree rebuilds when it changes, so reading the current value here is
+    // enough - no per-bubble listener.
+    final appearance = ChatAppearance.current.value;
+    final floating = appearance.bubbleStyle == ChatBubbleStyle.floating;
+    final double bubbleCorner = (floating ? 18 : 8).r;
+    final List<BoxShadow>? bubbleShadow = floating
+        ? [
+            BoxShadow(
+              color: Colors.black.withValues(alpha: 0.10),
+              blurRadius: 10,
+              offset: const Offset(0, 3),
+            ),
+          ]
+        : null;
+    final double msgFontSize = 16.sp * appearance.clampedScale;
+    final String? msgFontFamily = appearance.fontFamily;
+    // Keep Khmer (and any glyph the chosen Latin family lacks) rendering via
+    // the app's inherited font - never let a font choice break Khmer.
+    final inheritedFamily = DefaultTextStyle.of(context).style.fontFamily;
+    final List<String>? msgFontFallback =
+        msgFontFamily != null && inheritedFamily != null
+            ? [inheritedFamily]
+            : null;
+
     final sender = this.sender;
     final bubble = GestureDetector(
       behavior: HitTestBehavior.translucent,
@@ -72,8 +99,13 @@ class MessageBubble extends StatelessWidget {
               : CrossAxisAlignment.start,
           children: [
             if (sender != null && startsRun) _SenderLine(sender: sender),
+            // A reply quotes the message it answers (Telegram-style). Tolerant
+            // of both wire shapes via Message.reply (metadata.reply or the raw
+            // vschat-reply: header).
+            if (message.reply != null && !message.isDeleted)
+              _ReplyQuote(reply: message.reply!),
             // Text-only message (no attachments)
-            if (message.text != null && message.attachments == null)
+            if (message.displayText != null && message.attachments == null)
               Opacity(
                 opacity: message.isSending
                     ? 0.6
@@ -85,13 +117,15 @@ class MessageBubble extends StatelessWidget {
                     color: message.isDeleted
                         ? theme.messageDeletedBackground
                         : (isSelf ? theme.messageSentBackground : Colors.white),
-                    borderRadius: BorderRadius.circular(8.r),
+                    borderRadius: BorderRadius.circular(bubbleCorner),
+                    boxShadow: message.isDeleted ? null : bubbleShadow,
                     // A received bubble is plain white on the room's
                     // tinted canvas: the sender's colour is on the name
-                    // and avatar, never on the bubble.
+                    // and avatar, never on the bubble. A floating bubble
+                    // carries a shadow instead of the hairline border.
                     border: message.isDeleted
                         ? Border.all(color: theme.borderColor, width: 1)
-                        : (isSelf
+                        : (isSelf || floating
                               ? null
                               : Border.all(
                                   color: theme.getThemeAwareDividerColor(),
@@ -110,9 +144,11 @@ class MessageBubble extends StatelessWidget {
                         spacing: 8,
                         children: [
                           Text(
-                            message.text!,
+                            message.displayText ?? '',
                             style: TextStyle(
-                              fontSize: 16.sp,
+                              fontSize: msgFontSize,
+                              fontFamily: msgFontFamily,
+                              fontFamilyFallback: msgFontFallback,
                               color: message.isDeleted
                                   ? theme.messageDeletedText
                                   : (isSelf
@@ -255,7 +291,9 @@ class MessageBubble extends StatelessWidget {
                                           Text(
                                             message.text!,
                                             style: TextStyle(
-                                              fontSize: 16.sp,
+                                              fontSize: msgFontSize,
+                                              fontFamily: msgFontFamily,
+                                              fontFamilyFallback: msgFontFallback,
                                               color: message.isDeleted
                                                   ? theme.messageDeletedText
                                                   : (isSelf
@@ -485,6 +523,75 @@ class _SenderAvatar extends StatelessWidget {
 }
 
 /// The sender's name in their colour, with their role as a chip beside it.
+/// The Telegram-style quote above a reply: an accent bar, the quoted author,
+/// and a one-line preview of what they said.
+class _ReplyQuote extends StatelessWidget {
+  const _ReplyQuote({required this.reply});
+
+  final ReplyRef reply;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = ChatThemeProvider.of(context);
+    final accent = theme.primaryColor;
+    final who = (reply.who ?? '').trim();
+    final text = (reply.text ?? '').replaceAll(RegExp(r'\s+'), ' ').trim();
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(4, 2, 4, 0),
+      child: ClipRRect(
+        borderRadius: BorderRadius.circular(6),
+        child: Container(
+          color: accent.withValues(alpha: 0.06),
+          constraints: BoxConstraints(
+            maxWidth: MediaQuery.of(context).size.width * 0.6,
+          ),
+          child: IntrinsicHeight(
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Container(width: 3, color: accent),
+                Flexible(
+                  child: Padding(
+                    padding: const EdgeInsets.fromLTRB(8, 4, 8, 4),
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        if (who.isNotEmpty)
+                          Text(
+                            who,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(
+                              fontSize: 11.5.sp,
+                              fontWeight: FontWeight.bold,
+                              color: accent,
+                            ),
+                          ),
+                        if (text.isNotEmpty)
+                          Text(
+                            text,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(
+                              fontSize: 12.sp,
+                              color: theme.messageTimestamp,
+                            ),
+                          ),
+                      ],
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
 class _SenderLine extends StatelessWidget {
   const _SenderLine({required this.sender});
 

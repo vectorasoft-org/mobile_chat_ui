@@ -82,6 +82,11 @@ class _ChatSharedPageState extends State<ChatSharedPage> {
   Widget build(BuildContext context) {
     final theme = widget.adapter.currentTheme;
     final showMembers = ChatCapabilities.current.value.membersTab;
+    // The flexible-space background fills the area *behind* the toolbar (and its
+    // automatic back button), so the header must leave room for the status bar
+    // plus the toolbar. Size the app bar to the device inset so the avatar never
+    // slides up under the back arrow on notched phones.
+    final topInset = MediaQuery.of(context).padding.top;
     return ChatThemeProvider(
       theme: theme,
       child: DefaultTabController(
@@ -93,7 +98,7 @@ class _ChatSharedPageState extends State<ChatSharedPage> {
             headerSliverBuilder: (context, _) => [
               SliverAppBar(
                 pinned: true,
-                expandedHeight: 188,
+                expandedHeight: topInset + 208,
                 backgroundColor: theme.primaryColor,
                 foregroundColor: Colors.white,
                 flexibleSpace: FlexibleSpaceBar(
@@ -392,7 +397,13 @@ class _Header extends StatelessWidget {
         ],
       ),
     ),
-    padding: const EdgeInsets.fromLTRB(20, 56, 20, 56),
+    // Clear the status bar + toolbar so the avatar sits below the back button.
+    padding: EdgeInsets.fromLTRB(
+      20,
+      MediaQuery.of(context).padding.top + kToolbarHeight + 12,
+      20,
+      16,
+    ),
     child: Row(
       children: [
         _Avatar(

@@ -6,6 +6,8 @@ import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:path_provider/path_provider.dart';
 
 import '../widgets/profile_image.dart';
+import '../widgets/chat_appearance_sheet.dart';
+import '../config/chat_capabilities.dart';
 import '../config/chat_config.dart';
 import '../config/chat_service_listener.dart';
 import '../config/chat_theme.dart';
@@ -511,6 +513,28 @@ class _ChatChannelInfoPageState extends State<ChatChannelInfoPage> {
       margin: EdgeInsets.zero,
       child: Column(
         children: [
+          // Chat appearance (background, bubble style, font) - shown only when
+          // the plan sells at least one of those capabilities. The accent-theme
+          // row below stays separate: it picks the room's colour.
+          if (ChatAppearanceSheet.anyEnabled(ChatCapabilities.current.value)) ...[
+            ListTile(
+              leading: Icon(
+                Icons.brush_outlined,
+                color: _chatService.getSelectedTheme().primaryColor,
+              ),
+              title: Text(
+                ChatLocalizations.text(context, 'appearanceMenuItem'),
+                style: TextStyle(fontSize: 16.sp),
+              ),
+              trailing: const Icon(Icons.chevron_right),
+              onTap: () => ChatAppearanceSheet.show(
+                context,
+                theme: _chatService.getSelectedTheme(),
+                config: _chatConfig,
+              ),
+            ),
+            Divider(height: 0.5, color: Colors.grey[300]),
+          ],
           ListTile(
             leading: Icon(
               Icons.palette,

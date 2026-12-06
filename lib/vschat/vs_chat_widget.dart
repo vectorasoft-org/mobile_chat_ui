@@ -272,8 +272,8 @@ class _VSChatWidgetState extends State<VSChatWidget> {
   }
 
   /// One filter pill. Selected: a soft top-to-bottom gradient of the brand
-  /// colour with a tinted glow beneath and a hairline highlight; idle: white
-  /// with a faint border and a barely-there lift. The state change animates.
+  /// colour with a tinted glow beneath and a hairline highlight; idle: light
+  /// gray (stands apart from the white strip) with a faint border and a barely-there lift. The state change animates.
   Widget _pill({
     required Key key,
     required String label,
@@ -301,7 +301,7 @@ class _VSChatWidgetState extends State<VSChatWidget> {
             : const LinearGradient(
                 begin: Alignment.topCenter,
                 end: Alignment.bottomCenter,
-                colors: [Colors.white, Color(0xFFF4F5F7)],
+                colors: [Color(0xFFECEEF1), Color(0xFFE2E5E9)],
               ),
         shape: StadiumBorder(
           side: BorderSide(
@@ -463,7 +463,7 @@ class _VSChatWidgetState extends State<VSChatWidget> {
     // Flat list: the topic is the row's at-a-glance tag (grouping is gone).
     final showTag = topic.isNotEmpty && topic != name;
     final n = VSChatInbox.countOf(channelId);
-    return Material(
+    final tile = Material(
       color: Colors.white,
       child: InkWell(
         onTap: () async {
@@ -571,6 +571,15 @@ class _VSChatWidgetState extends State<VSChatWidget> {
           ),
         ),
       ),
+    );
+    // Hairline under the row, inset to start at the text (16 pad + 48 avatar +
+    // 14 gap) like an iOS list, so rows read as separate without a hard rule.
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        tile,
+        const Divider(height: 1, thickness: 0.6, indent: 78, color: Color(0xFFE3E5E8)),
+      ],
     );
   }
 

@@ -1,4 +1,5 @@
 import 'package:image_picker/image_picker.dart';
+import 'reply_envelope.dart';
 
 /// Discriminated union describing the type of channel to create.
 /// Mirrors the `channel_type` field in the create-channel API contract.
@@ -60,6 +61,11 @@ class Message {
   final String? author;
   final String? text;
   final List<Map<String, dynamic>>? attachments;
+
+  /// Extra per-message data the engine sends alongside text/attachments.
+  /// Currently carries `reply` (the quoted target) when the server has split
+  /// the reply envelope; see [reply] / [displayText].
+  final Map<String, dynamic>? metadata;
   final bool isSending;
   final String? createdAt;
   final String? updatedAt;
@@ -71,11 +77,24 @@ class Message {
     this.author,
     this.text,
     this.attachments,
+    this.metadata,
     this.isSending = false,
     this.createdAt,
     this.updatedAt,
     this.isDeleted = false,
   });
+
+  /// The message this one replies to, if any. Tolerates both wire shapes:
+  /// a server-provided `metadata.reply`, or a raw `vschat-reply:` header still
+  /// glued onto [text].
+  ReplyRef? get reply => resolveReply(text, metadata).reply;
+
+  /// The user-facing text with any `vschat-reply:` header removed. Null when
+  /// there is nothing left to show (e.g. a reply with an empty body).
+  String? get displayText {
+    final t = resolveReply(text, metadata).text;
+    return t.isEmpty ? null : t;
+  }
 
   /// Factory constructor to parse Stream Chat API response format
   factory Message.fromStreamChatJson(Map<String, dynamic> json) {
@@ -96,12 +115,18 @@ class Message {
       attachments = attachmentsData.cast<Map<String, dynamic>>();
     }
 
+    final metadataData = json['metadata'];
+    final Map<String, dynamic>? metadata = metadataData is Map
+        ? metadataData.cast<String, dynamic>()
+        : null;
+
     return Message(
       id: json['id'] ?? json['message_id'] ?? '',
       sender: userId,
       author: (json['author'] ?? json['user']?['name']) as String?,
       text: messageText.isEmpty ? null : messageText,
       attachments: attachments,
+      metadata: metadata,
       createdAt: json['created_at'],
       updatedAt: json['updated_at'],
       isDeleted: isDeleted,

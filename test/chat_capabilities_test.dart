@@ -42,6 +42,39 @@ void main() {
     expect(c.ratePerMin, 0);
   });
 
+  test('appearance capability keys: legacy on, lite off, premium on', () {
+    expect(ChatCapabilities.legacy.customBackground, isTrue);
+    expect(ChatCapabilities.legacy.bubbleStyle, isTrue);
+    expect(ChatCapabilities.legacy.customFont, isTrue);
+
+    final lite = ChatCapabilities.fromJson({'plan': 'lite', 'features': {}});
+    expect(lite.customBackground, isFalse);
+    expect(lite.bubbleStyle, isFalse);
+    expect(lite.customFont, isFalse);
+
+    final premium = ChatCapabilities.fromJson({
+      'plan': 'premium',
+      'features': {
+        'custom_background': true,
+        'bubble_style': true,
+        'custom_font': true,
+      },
+    });
+    expect(premium.customBackground, isTrue);
+    expect(premium.bubbleStyle, isTrue);
+    expect(premium.customFont, isTrue);
+  });
+
+  test('standard: background only (bubble/font still off)', () {
+    final c = ChatCapabilities.fromJson({
+      'plan': 'standard',
+      'features': {'custom_background': true},
+    });
+    expect(c.customBackground, isTrue);
+    expect(c.bubbleStyle, isFalse);
+    expect(c.customFont, isFalse);
+  });
+
   test('apply() updates the shared notifier and notifies once per change', () {
     var n = 0;
     ChatCapabilities.current.addListener(() => n++);

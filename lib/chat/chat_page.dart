@@ -1,4 +1,5 @@
 import 'dart:io';
+import 'config/chat_appearance.dart';
 import 'config/chat_capabilities.dart';
 import 'dart:async';
 import 'dart:math';
@@ -70,6 +71,10 @@ class _ChatPageState extends State<ChatPage> {
     _chatConfig = (_chatService as RealChatService).config;
     _channelName = 'Channel';
     _currentTheme = _chatService.getSelectedTheme();
+
+    // The user's personal, device-local chat styling (background, bubble
+    // style, font). Synchronous read; drives ChatAppearance.current.
+    ChatAppearance.load(_chatConfig.storage);
 
     // Load theme after first frame to avoid build errors
     WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -214,6 +219,55 @@ class _ChatPageState extends State<ChatPage> {
     }
   }
 
+  /// Paint the message canvas behind [child] according to the user's choice.
+  /// [themedColor] is the product default (the room theme's pale tint), used
+  /// for [ChatBackgroundKind.themed] and as the fallback for a missing image.
+  Widget _appearanceBackground(
+    ChatAppearance appearance,
+    Color themedColor,
+    Widget child,
+  ) {
+    switch (appearance.backgroundKind) {
+      case ChatBackgroundKind.image:
+        final path = appearance.backgroundImagePath;
+        if (path != null && File(path).existsSync()) {
+          return Stack(
+            fit: StackFit.expand,
+            children: [
+              Image.file(File(path), fit: BoxFit.cover),
+              child,
+            ],
+          );
+        }
+        return Container(color: themedColor, child: child);
+      case ChatBackgroundKind.solid:
+      case ChatBackgroundKind.gradient:
+        ChatBackgroundPreset? preset;
+        for (final p in kChatBackgroundPresets) {
+          if (p.id == appearance.backgroundPresetId) {
+            preset = p;
+            break;
+          }
+        }
+        if (preset == null) return Container(color: themedColor, child: child);
+        return Container(
+          decoration: BoxDecoration(
+            color: preset.colors.length == 1 ? preset.colors.first : null,
+            gradient: preset.colors.length > 1
+                ? LinearGradient(
+                    colors: preset.colors,
+                    begin: Alignment.topCenter,
+                    end: Alignment.bottomCenter,
+                  )
+                : null,
+          ),
+          child: child,
+        );
+      case ChatBackgroundKind.themed:
+        return Container(color: themedColor, child: child);
+    }
+  }
+
   /// Theme selection and cache clearing moved to ChatChannelInfoPage
   /// See: lib/v2/Chat/v2/pages/chat_channel_info_page.dart
 
@@ -276,24 +330,37 @@ class _ChatPageState extends State<ChatPage> {
                       ? null
                       : () => _openShared(ChatSharedTab.media),
                 ),
+                // Settings: channel info, accent theme, and the appearance
+                // customization (background, bubbles, font).
                 IconButton(
-                  icon: const Icon(Icons.info_outlined),
+                  tooltip: ChatLocalizations.text(context, 'settingsMenuItem'),
+                  icon: const Icon(Icons.settings_outlined),
                   onPressed: _openChannelInfoPage,
                 ),
               ],
             ),
           ),
-          body: Builder(
-            builder: (context) {
-              if (initializing) {
-                return Center(child: const CircularProgressIndicator());
-              }
-              return ChatThemeProvider(
-                theme: themeSnapshot.data ?? _chatService.getSelectedTheme(),
-                child: ChatView(
-                  channelId: _channelId ?? '',
-                  rxdartAdapter: _rxdartAdapter,
-                ),
+          body: ValueListenableBuilder<ChatAppearance>(
+            valueListenable: ChatAppearance.current,
+            builder: (context, appearance, _) {
+              final content = Builder(
+                builder: (context) {
+                  if (initializing) {
+                    return Center(child: const CircularProgressIndicator());
+                  }
+                  return ChatThemeProvider(
+                    theme: themeSnapshot.data ?? _chatService.getSelectedTheme(),
+                    child: ChatView(
+                      channelId: _channelId ?? '',
+                      rxdartAdapter: _rxdartAdapter,
+                    ),
+                  );
+                },
+              );
+              return _appearanceBackground(
+                appearance,
+                backgroundColor,
+                content,
               );
             },
           ),
