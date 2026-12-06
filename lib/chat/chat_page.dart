@@ -167,8 +167,11 @@ class _ChatPageState extends State<ChatPage> {
     try {
       final code = _chatConfig.resolveUserId();
       if (code != null) _chatService.setUserCode(code);
-      if (_chatConfig.session != null) return;
 
+      // The display name and avatar are cosmetic (the self-identity card). A
+      // ChatSession proves WHO this is with a token but carries no name, so
+      // read them from the app's stored user record on EITHER path - otherwise
+      // the session path leaves the name at its blank fallback.
       final userDataJson = _chatConfig.storage.getString(
         _chatConfig.userDataKey,
       );
@@ -176,8 +179,14 @@ class _ChatPageState extends State<ChatPage> {
         final userData = jsonDecode(userDataJson) as Map<String, dynamic>;
         final String? fullName = userData['full_name']?.toString();
         final String? avatarUrl = userData['image_url']?.toString();
-        if (fullName != null) _chatService.setUserName(fullName);
-        if (avatarUrl != null) _chatService.setUserAvatarUrl(avatarUrl);
+        // full_name can arrive blank (a non-login writer) - don't overwrite
+        // with an empty string, let the graceful fallback stand.
+        if (fullName != null && fullName.trim().isNotEmpty) {
+          _chatService.setUserName(fullName.trim());
+        }
+        if (avatarUrl != null && avatarUrl.isNotEmpty) {
+          _chatService.setUserAvatarUrl(avatarUrl);
+        }
       }
     } catch (e) {
       _chatConfig.logger.e('Error loading user info: $e');

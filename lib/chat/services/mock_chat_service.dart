@@ -13,8 +13,8 @@ class MockChatService extends ChatService {
 
   ChatTheme _theme = ChatTheme.houExpress();
   String _channelName = 'Channel';
-  String _userName = 'Unknown';
-  String _userCode = 'Unknown ID';
+  String _userName = ''; // unresolved; the UI shows a graceful fallback
+  String _userCode = '';
   String? _userAvatarUrl;
 
   @override

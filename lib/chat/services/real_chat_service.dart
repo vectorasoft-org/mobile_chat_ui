@@ -53,8 +53,8 @@ class RealChatService extends ChatService {
     _selectedTheme = config.theme;
     _channelName = 'Channel';
     _channelId = null;
-    _userName = 'Unknown';
-    _userCode = 'Unknown ID';
+    _userName = ''; // unresolved; the UI shows a graceful fallback, not "Unknown"
+    _userCode = '';
     _userAvatarUrl = null;
     config.logger.i('RealChatService initialized');
   }

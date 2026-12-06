@@ -39,8 +39,8 @@ class _ChatChannelInfoPageState extends State<ChatChannelInfoPage> {
   ChatConfig get chatConfig => _chatConfig;
 
   String _channelName = 'Loading...';
-  String _currentUserName = 'Unknown';
-  String _currentUserCode = 'Unknown ID';
+  String _currentUserName = '';
+  String _currentUserCode = '';
   String? _userAvatarUrl;
 
   @override
@@ -485,9 +485,13 @@ class _ChatChannelInfoPageState extends State<ChatChannelInfoPage> {
                 ),
         ),
         SizedBox(height: 16.h),
-        // Username and code
+        // Username and code. The name may not have resolved (a ChatSession
+        // carries no name): fall back to a friendly "You" rather than a bare
+        // "Unknown", since this card is always the current user's own identity.
         Text(
-          _currentUserName,
+          _currentUserName.trim().isEmpty
+              ? ChatLocalizations.text(context, 'selfNameFallback')
+              : _currentUserName,
           style: TextStyle(
             fontSize: 18.sp,
             fontWeight: FontWeight.bold,
@@ -495,12 +499,15 @@ class _ChatChannelInfoPageState extends State<ChatChannelInfoPage> {
           ),
           textAlign: TextAlign.center,
         ),
-        SizedBox(height: 4.h),
-        Text(
-          '${ChatLocalizations.userId(context)}: @$_currentUserCode',
-          style: TextStyle(fontSize: 13.sp, color: Colors.grey[600]),
-          textAlign: TextAlign.center,
-        ),
+        // Only show the handle line once the id has resolved.
+        if (_currentUserCode.trim().isNotEmpty) ...[
+          SizedBox(height: 4.h),
+          Text(
+            '${ChatLocalizations.userId(context)}: @$_currentUserCode',
+            style: TextStyle(fontSize: 13.sp, color: Colors.grey[600]),
+            textAlign: TextAlign.center,
+          ),
+        ],
       ],
     );
   }
