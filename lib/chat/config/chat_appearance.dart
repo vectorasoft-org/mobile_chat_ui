@@ -143,15 +143,19 @@ class ChatAppearance {
     String? backgroundPresetId,
     String? backgroundImagePath,
     bool clearImage = false,
+    bool clearPreset = false,
     ChatBubbleStyle? bubbleStyle,
     ChatFontStyle? fontStyle,
     double? fontScale,
   }) {
     return ChatAppearance(
       backgroundKind: backgroundKind ?? this.backgroundKind,
-      backgroundPresetId: backgroundPresetId ?? this.backgroundPresetId,
-      backgroundImagePath:
-          clearImage ? null : (backgroundImagePath ?? this.backgroundImagePath),
+      backgroundPresetId: clearPreset
+          ? ''
+          : (backgroundPresetId ?? this.backgroundPresetId),
+      backgroundImagePath: clearImage
+          ? null
+          : (backgroundImagePath ?? this.backgroundImagePath),
       bubbleStyle: bubbleStyle ?? this.bubbleStyle,
       fontStyle: fontStyle ?? this.fontStyle,
       fontScale: fontScale ?? this.fontScale,
@@ -159,13 +163,13 @@ class ChatAppearance {
   }
 
   Map<String, dynamic> toJson() => {
-        'backgroundKind': backgroundKind.name,
-        'backgroundPresetId': backgroundPresetId,
-        'backgroundImagePath': backgroundImagePath,
-        'bubbleStyle': bubbleStyle.name,
-        'fontStyle': fontStyle.name,
-        'fontScale': fontScale,
-      };
+    'backgroundKind': backgroundKind.name,
+    'backgroundPresetId': backgroundPresetId,
+    'backgroundImagePath': backgroundImagePath,
+    'bubbleStyle': bubbleStyle.name,
+    'fontStyle': fontStyle.name,
+    'fontScale': fontScale,
+  };
 
   /// Tolerant: anything missing or mistyped falls back to the default, so a
   /// half-written or older blob never throws.
@@ -180,16 +184,26 @@ class ChatAppearance {
 
     final scale = json['fontScale'];
     return ChatAppearance(
-      backgroundKind: pick(ChatBackgroundKind.values, json['backgroundKind'],
-          ChatBackgroundKind.themed),
+      backgroundKind: pick(
+        ChatBackgroundKind.values,
+        json['backgroundKind'],
+        ChatBackgroundKind.themed,
+      ),
       backgroundPresetId: json['backgroundPresetId']?.toString() ?? '',
-      backgroundImagePath: (json['backgroundImagePath'] as String?)?.trim().isEmpty ?? true
+      backgroundImagePath:
+          (json['backgroundImagePath'] as String?)?.trim().isEmpty ?? true
           ? null
           : json['backgroundImagePath'] as String,
       bubbleStyle: pick(
-          ChatBubbleStyle.values, json['bubbleStyle'], ChatBubbleStyle.classic),
-      fontStyle:
-          pick(ChatFontStyle.values, json['fontStyle'], ChatFontStyle.system),
+        ChatBubbleStyle.values,
+        json['bubbleStyle'],
+        ChatBubbleStyle.classic,
+      ),
+      fontStyle: pick(
+        ChatFontStyle.values,
+        json['fontStyle'],
+        ChatFontStyle.system,
+      ),
       fontScale: scale is num
           ? scale.toDouble().clamp(fontScaleMin, fontScaleMax).toDouble()
           : 1.0,
@@ -239,6 +253,12 @@ class ChatAppearance {
       other.fontScale == fontScale;
 
   @override
-  int get hashCode => Object.hash(backgroundKind, backgroundPresetId,
-      backgroundImagePath, bubbleStyle, fontStyle, fontScale);
+  int get hashCode => Object.hash(
+    backgroundKind,
+    backgroundPresetId,
+    backgroundImagePath,
+    bubbleStyle,
+    fontStyle,
+    fontScale,
+  );
 }

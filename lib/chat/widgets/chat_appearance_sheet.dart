@@ -72,10 +72,15 @@ class _ChatAppearanceSheetState extends State<ChatAppearanceSheet> {
         imageQuality: 85,
       );
       if (file == null) return;
-      _apply(_draft.copyWith(
-        backgroundKind: ChatBackgroundKind.image,
-        backgroundImagePath: file.path,
-      ));
+      _apply(
+        _draft.copyWith(
+          backgroundKind: ChatBackgroundKind.image,
+          backgroundImagePath: file.path,
+          // A wallpaper replaces any preset; keeping the id would leave a
+          // preset tile looking chosen behind the image.
+          clearPreset: true,
+        ),
+      );
     } catch (e) {
       widget.config.logger.e('Wallpaper pick failed: $e');
       if (mounted) {
@@ -162,30 +167,52 @@ class _ChatAppearanceSheetState extends State<ChatAppearanceSheet> {
   }
 
   Widget _sectionTitle(String text) => Padding(
-        padding: const EdgeInsets.fromLTRB(20, 14, 20, 8),
-        child: Text(
-          text,
-          style: TextStyle(
-            fontSize: 12.sp,
-            fontWeight: FontWeight.w600,
-            color: Colors.grey[600],
-            letterSpacing: 0.3,
-          ),
-        ),
-      );
+    padding: const EdgeInsets.fromLTRB(20, 14, 20, 8),
+    child: Text(
+      text,
+      style: TextStyle(
+        fontSize: 12.sp,
+        fontWeight: FontWeight.w600,
+        color: Colors.grey[600],
+        letterSpacing: 0.3,
+      ),
+    ),
+  );
 
   // ===== background =====
 
+  /// The preset the canvas is actually painted from, or null when it is not
+  /// painted from one (Default, a wallpaper, or an id that matches nothing -
+  /// the room falls back to the themed colour in that last case, so Default
+  /// is the honest tile to light).
+  ChatBackgroundPreset? get _activePreset {
+    if (_draft.backgroundKind != ChatBackgroundKind.solid &&
+        _draft.backgroundKind != ChatBackgroundKind.gradient) {
+      return null;
+    }
+    for (final p in kChatBackgroundPresets) {
+      if (p.id == _draft.backgroundPresetId) return p;
+    }
+    return null;
+  }
+
   Widget _backgroundRow(Color accent) {
+    final active = _activePreset;
     final tiles = <Widget>[
       // Themed default
       _bgTile(
-        selected: _draft.backgroundKind == ChatBackgroundKind.themed,
+        selected:
+            active == null && _draft.backgroundKind != ChatBackgroundKind.image,
         label: _t('bgThemed'),
-        onTap: () => _apply(_draft.copyWith(
-          backgroundKind: ChatBackgroundKind.themed,
-          clearImage: true,
-        )),
+        onTap: () => _apply(
+          _draft.copyWith(
+            backgroundKind: ChatBackgroundKind.themed,
+            // Drop the preset too: leaving it set made the last preset tile
+            // stay lit beside Default, so two tiles read as selected.
+            clearPreset: true,
+            clearImage: true,
+          ),
+        ),
         child: DecoratedBox(
           decoration: BoxDecoration(
             color: Color.lerp(Colors.white, accent, 0.10),
@@ -195,14 +222,17 @@ class _ChatAppearanceSheetState extends State<ChatAppearanceSheet> {
       // Presets
       for (final p in kChatBackgroundPresets)
         _bgTile(
-          selected: _draft.backgroundKind != ChatBackgroundKind.image &&
-              _draft.backgroundPresetId == p.id,
+          // A preset is only the active choice when the canvas is actually
+          // painted from one - never while Default or a wallpaper is on.
+          selected: active?.id == p.id,
           label: _t(p.labelKey),
-          onTap: () => _apply(_draft.copyWith(
-            backgroundKind: p.kind,
-            backgroundPresetId: p.id,
-            clearImage: true,
-          )),
+          onTap: () => _apply(
+            _draft.copyWith(
+              backgroundKind: p.kind,
+              backgroundPresetId: p.id,
+              clearImage: true,
+            ),
+          ),
           child: DecoratedBox(
             decoration: BoxDecoration(
               color: p.colors.length == 1 ? p.colors.first : null,
@@ -221,7 +251,8 @@ class _ChatAppearanceSheetState extends State<ChatAppearanceSheet> {
         selected: _draft.backgroundKind == ChatBackgroundKind.image,
         label: _t('bgImage'),
         onTap: _pickWallpaper,
-        child: _draft.backgroundKind == ChatBackgroundKind.image &&
+        child:
+            _draft.backgroundKind == ChatBackgroundKind.image &&
                 _draft.backgroundImagePath != null
             ? Image.file(
                 File(_draft.backgroundImagePath!),
@@ -243,10 +274,9 @@ class _ChatAppearanceSheetState extends State<ChatAppearanceSheet> {
   }
 
   Widget _addWallpaperTile(Color accent) => Container(
-        color: Color.lerp(Colors.white, accent, 0.06),
-        child: Icon(Icons.add_photo_alternate_outlined,
-            color: accent, size: 24),
-      );
+    color: Color.lerp(Colors.white, accent, 0.06),
+    child: Icon(Icons.add_photo_alternate_outlined, color: accent, size: 24),
+  );
 
   Widget _bgTile({
     required bool selected,
@@ -286,8 +316,11 @@ class _ChatAppearanceSheetState extends State<ChatAppearanceSheet> {
                           shape: BoxShape.circle,
                         ),
                         padding: const EdgeInsets.all(1),
-                        child: const Icon(Icons.check,
-                            size: 12, color: Colors.white),
+                        child: const Icon(
+                          Icons.check,
+                          size: 12,
+                          color: Colors.white,
+                        ),
                       ),
                     ),
                 ],
@@ -453,7 +486,10 @@ class _ChatAppearanceSheetState extends State<ChatAppearanceSheet> {
       padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
       child: Row(
         children: [
-          Text('A', style: TextStyle(fontSize: 13.sp, color: Colors.grey[600])),
+          Text(
+            'A',
+            style: TextStyle(fontSize: 13.sp, color: Colors.grey[600]),
+          ),
           Expanded(
             child: Slider(
               value: _draft.clampedScale,
@@ -465,7 +501,10 @@ class _ChatAppearanceSheetState extends State<ChatAppearanceSheet> {
               onChanged: (v) => _apply(_draft.copyWith(fontScale: v)),
             ),
           ),
-          Text('A', style: TextStyle(fontSize: 22.sp, color: Colors.grey[800])),
+          Text(
+            'A',
+            style: TextStyle(fontSize: 22.sp, color: Colors.grey[800]),
+          ),
         ],
       ),
     );

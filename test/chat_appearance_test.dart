@@ -37,13 +37,13 @@ class _MemStore implements ChatStorageAdapter {
 }
 
 ChatConfig _config(ChatStorageAdapter storage) => ChatConfig(
-      baseUrl: 'http://127.0.0.1:0',
-      apiKey: 'x',
-      socketBaseUrl: 'http://127.0.0.1:0',
-      theme: ChatTheme.houExpress(),
-      logger: ConsoleLogger(),
-      storage: storage,
-    );
+  baseUrl: 'http://127.0.0.1:0',
+  apiKey: 'x',
+  socketBaseUrl: 'http://127.0.0.1:0',
+  theme: ChatTheme.houExpress(),
+  logger: ConsoleLogger(),
+  storage: storage,
+);
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -93,7 +93,7 @@ void main() {
       for (final s in [
         ChatFontStyle.rounded,
         ChatFontStyle.serif,
-        ChatFontStyle.mono
+        ChatFontStyle.mono,
       ]) {
         expect(ChatAppearance(fontStyle: s).fontFamily, isNotNull);
       }
@@ -117,20 +117,26 @@ void main() {
   group('sheet gating', () {
     test('anyEnabled reflects the three keys', () {
       expect(
-          ChatAppearanceSheet.anyEnabled(
-              ChatCapabilities.fromJson({'plan': 'lite', 'features': {}})),
-          isFalse);
+        ChatAppearanceSheet.anyEnabled(
+          ChatCapabilities.fromJson({'plan': 'lite', 'features': {}}),
+        ),
+        isFalse,
+      );
       expect(
-          ChatAppearanceSheet.anyEnabled(ChatCapabilities.fromJson({
-            'features': {'bubble_style': true}
-          })),
-          isTrue);
+        ChatAppearanceSheet.anyEnabled(
+          ChatCapabilities.fromJson({
+            'features': {'bubble_style': true},
+          }),
+        ),
+        isTrue,
+      );
     });
 
     Future<void> pumpSheet(WidgetTester tester, ChatCapabilities caps) async {
       ChatCapabilities.current.value = caps;
       addTearDown(
-          () => ChatCapabilities.current.value = ChatCapabilities.legacy);
+        () => ChatCapabilities.current.value = ChatCapabilities.legacy,
+      );
       tester.view.physicalSize = const Size(1170, 2532);
       tester.view.devicePixelRatio = 3.0;
       addTearDown(tester.view.reset);
@@ -142,7 +148,9 @@ void main() {
             // a Scaffold stands in for it here.
             home: Scaffold(
               body: ChatAppearanceSheet(
-                  theme: ChatTheme.houExpress(), config: _config(_MemStore())),
+                theme: ChatTheme.houExpress(),
+                config: _config(_MemStore()),
+              ),
             ),
           ),
         ),
@@ -152,15 +160,16 @@ void main() {
 
     testWidgets('premium shows all three sections', (tester) async {
       await pumpSheet(
-          tester,
-          ChatCapabilities.fromJson({
-            'plan': 'premium',
-            'features': {
-              'custom_background': true,
-              'bubble_style': true,
-              'custom_font': true,
-            }
-          }));
+        tester,
+        ChatCapabilities.fromJson({
+          'plan': 'premium',
+          'features': {
+            'custom_background': true,
+            'bubble_style': true,
+            'custom_font': true,
+          },
+        }),
+      );
       expect(find.text('BACKGROUND'), findsOneWidget);
       expect(find.text('MESSAGE BUBBLES'), findsOneWidget);
       expect(find.text('TEXT'), findsOneWidget);
@@ -168,14 +177,69 @@ void main() {
 
     testWidgets('standard shows background only', (tester) async {
       await pumpSheet(
-          tester,
-          ChatCapabilities.fromJson({
-            'plan': 'standard',
-            'features': {'custom_background': true}
-          }));
+        tester,
+        ChatCapabilities.fromJson({
+          'plan': 'standard',
+          'features': {'custom_background': true},
+        }),
+      );
       expect(find.text('BACKGROUND'), findsOneWidget);
       expect(find.text('MESSAGE BUBBLES'), findsNothing);
       expect(find.text('TEXT'), findsNothing);
+    });
+
+    // Exactly one background tile may read as chosen. Picking a preset then
+    // Default used to leave the preset lit beside Default, because Default
+    // never cleared the preset id.
+    testWidgets('only one background tile is selected at a time', (
+      tester,
+    ) async {
+      await pumpSheet(
+        tester,
+        ChatCapabilities.fromJson({
+          'plan': 'premium',
+          'features': {'custom_background': true},
+        }),
+      );
+
+      int selectedTiles() =>
+          tester.widgetList<Container>(find.byType(Container)).where((c) {
+            final d = c.decoration;
+            return d is BoxDecoration &&
+                d.border is Border &&
+                (d.border as Border).top.width > 2;
+          }).length;
+
+      // The label sits under the tile, outside its GestureDetector: tap the
+      // tile itself, not the text.
+      Future<void> tapTile(String label) async {
+        final column = find
+            .ancestor(of: find.text(label), matching: find.byType(Column))
+            .first;
+        await tester.tap(
+          find
+              .descendant(of: column, matching: find.byType(GestureDetector))
+              .first,
+        );
+        await tester.pumpAndSettle();
+      }
+
+      // Default is the only one lit on open.
+      expect(selectedTiles(), 1);
+
+      // Pick a preset: still exactly one.
+      await tapTile('Mint');
+      expect(selectedTiles(), 1);
+      expect(ChatAppearance.current.value.backgroundPresetId, 'mint');
+
+      // Back to Default: still exactly one, and the preset id is cleared.
+      await tapTile('Default');
+      expect(selectedTiles(), 1);
+      expect(
+        ChatAppearance.current.value.backgroundKind,
+        ChatBackgroundKind.themed,
+      );
+      expect(ChatAppearance.current.value.backgroundPresetId, isEmpty);
     });
   });
 
@@ -194,14 +258,16 @@ void main() {
               child: Scaffold(
                 body: MessageBubble(
                   message: Message(
-                      id: '1',
-                      sender: 'me',
-                      text: 'Hello សួស្ដី',
-                      createdAt: DateTime.now().toIso8601String()),
+                    id: '1',
+                    sender: 'me',
+                    text: 'Hello សួស្ដី',
+                    createdAt: DateTime.now().toIso8601String(),
+                  ),
                   isSelf: true,
                   startsRun: true,
                   onAttachmentTap: (_, __) async {},
-                  buildAttachmentWidget: (_, __, ___) => const SizedBox.shrink(),
+                  buildAttachmentWidget: (_, __, ___) =>
+                      const SizedBox.shrink(),
                   onAttachmentLongPress: (_, __, ___) {},
                   onMessageLongPress: (_) {},
                 ),
@@ -221,7 +287,9 @@ void main() {
 
     testWidgets('floating style adds a bubble shadow', (tester) async {
       await pumpBubble(
-          tester, const ChatAppearance(bubbleStyle: ChatBubbleStyle.floating));
+        tester,
+        const ChatAppearance(bubbleStyle: ChatBubbleStyle.floating),
+      );
       // The text bubble's BoxDecoration carries a boxShadow when floating.
       final withShadow = tester
           .widgetList<Container>(find.byType(Container))
@@ -233,7 +301,9 @@ void main() {
 
     testWidgets('font scale enlarges the message text', (tester) async {
       await pumpBubble(
-          tester, const ChatAppearance(fontScale: ChatAppearance.fontScaleMax));
+        tester,
+        const ChatAppearance(fontScale: ChatAppearance.fontScaleMax),
+      );
       final text = tester.widget<Text>(find.textContaining('Hello'));
       // 16.sp at scale 1.0 is the baseline; max scale must be larger.
       expect(text.style!.fontSize! > 16, isTrue);
