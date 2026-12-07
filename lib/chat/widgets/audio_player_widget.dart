@@ -327,7 +327,7 @@ class _AudioPlayerWidgetState extends State<AudioPlayerWidget> {
                         Text(
                           '${_downloadProgress.toStringAsFixed(0)}%',
                           style: TextStyle(
-                            fontSize: 8.sp,
+                            fontSize: 9.sp,
                             color: widget.isSelf
                                 ? theme.audioPlayerIconColor
                                 : Colors.white,
@@ -418,7 +418,7 @@ class _AudioPlayerWidgetState extends State<AudioPlayerWidget> {
                 ? Text(
                     _formatDuration(totalDuration!),
                     style: TextStyle(
-                      fontSize: 12.sp,
+                      fontSize: 13.sp,
                       fontWeight: FontWeight.bold,
                       color: widget.isSelf
                           ? theme.audioPlayerSentTextColor
@@ -430,7 +430,7 @@ class _AudioPlayerWidgetState extends State<AudioPlayerWidget> {
                 : Text(
                     _formatDuration(displayPosition),
                     style: TextStyle(
-                      fontSize: 12.sp,
+                      fontSize: 13.sp,
                       fontWeight: FontWeight.bold,
                       color: widget.isSelf
                           ? theme.audioPlayerSentTextColor

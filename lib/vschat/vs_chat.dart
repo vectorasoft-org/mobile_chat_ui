@@ -93,7 +93,8 @@ class VSChat {
     VSChatPresentation? presentation,
   }) async {
     final o = options;
-    if (o.visitor != null) return _visitorOpen(context, topic, detail, presentation);
+    if (o.visitor != null)
+      return _visitorOpen(context, topic, detail, presentation);
     final body = {
       'topic': topic,
       if (subjectId != null && subjectId.isNotEmpty) 'subject_id': subjectId,
@@ -125,15 +126,14 @@ class VSChat {
     BuildContext context,
     String channelId, {
     VSChatPresentation? presentation,
-  }) =>
-      options.visitor != null
-          ? _visitorOpen(context, _visitorTopicOf(channelId), null, presentation)
-          : _openWith(
-              context,
-              options.endpoints.openConversation,
-              {'channel_id': channelId},
-              presentation,
-            );
+  }) => options.visitor != null
+      ? _visitorOpen(context, _visitorTopicOf(channelId), null, presentation)
+      : _openWith(
+          context,
+          options.endpoints.openConversation,
+          {'channel_id': channelId},
+          presentation,
+        );
 
   /// The rooms the user is in, most recently opened first.
   static Future<List<Map<String, dynamic>>> conversations() async {
@@ -180,7 +180,8 @@ class VSChat {
     }
     // The visitor plane hands the plan over with the session; the member path
     // gets it from the socket's `capabilities` event on connect.
-    if (session['capabilities'] != null) ChatCapabilities.apply(session['capabilities']);
+    if (session['capabilities'] != null)
+      ChatCapabilities.apply(session['capabilities']);
     final config = ChatConfig(
       // Uploads and file bytes go through the host (/chat/resource).
       baseUrl: dio.options.baseUrl.replaceAll(RegExp(r'/+$'), ''),
@@ -188,7 +189,8 @@ class VSChat {
       requestHeaders: () => {
         for (final e in dio.options.headers.entries)
           if (e.value is String) e.key: e.value as String,
-        if (o.authorization?.call() case final String auth) 'Authorization': auth,
+        if (o.authorization?.call() case final String auth)
+          'Authorization': auth,
       },
       // Messages go to chat-service over its socket, as this member.
       socketBaseUrl: session['base_url'].toString(),
@@ -202,7 +204,13 @@ class VSChat {
       // chat-service lists no members to end users; a visitor has no host to ask.
       membersProvider: () async => o.visitor != null
           ? const []
-          : _members(known is List ? known : (await post(o.endpoints.members, {'channel_id': channelId}))['data']),
+          : _members(
+              known is List
+                  ? known
+                  : (await post(o.endpoints.members, {
+                      'channel_id': channelId,
+                    }))['data'],
+            ),
       // No host to upload through: a visitor's composer is text only.
       attachmentsEnabled: o.visitor == null,
       offline: o.offline,
@@ -224,11 +232,14 @@ class VSChat {
           isScrollControlled: true,
           useSafeArea: true,
           backgroundColor: Colors.transparent,
-          enableDrag: false, // the frame's handle does it, without fighting the list
+          enableDrag:
+              false, // the frame's handle does it, without fighting the list
           builder: (_) => _SheetFrame(initial: o.sheetInitialSize, child: room),
         );
       } else {
-        await Navigator.of(context).push(MaterialPageRoute(builder: (_) => room));
+        await Navigator.of(
+          context,
+        ).push(MaterialPageRoute(builder: (_) => room));
       }
     } finally {
       VSChatInbox.watching(null);
@@ -309,11 +320,18 @@ class VSChat {
     final creds = _visitorCreds();
     final res = options.visitor != null
         ? (creds == null
-            ? <String, dynamic>{'status': 'Error'}
-            : await post('/visitor/resume', {..._visitorAuth(creds), 'topic': _visitorTopicOf(channelId)}))
-        : await post(options.endpoints.openConversation, {'channel_id': channelId});
+              ? <String, dynamic>{'status': 'Error'}
+              : await post('/visitor/resume', {
+                  ..._visitorAuth(creds),
+                  'topic': _visitorTopicOf(channelId),
+                }))
+        : await post(options.endpoints.openConversation, {
+            'channel_id': channelId,
+          });
     final data = res['data'];
-    return res['status'] == 'OK' && data is Map ? data['token']?.toString() : null;
+    return res['status'] == 'OK' && data is Map
+        ? data['token']?.toString()
+        : null;
   }
 
   /* ---- visitor mode: a public app, no backend --------------------------
@@ -325,7 +343,11 @@ class VSChat {
   /// The app's light registration: set or change the visitor's name / phone /
   /// email, at any time. Before any chat it is kept and sent with the first
   /// start. Labels the responders see, never identity.
-  static Future<Map<String, dynamic>?> identify({String? name, String? phone, String? email}) async {
+  static Future<Map<String, dynamic>?> identify({
+    String? name,
+    String? phone,
+    String? email,
+  }) async {
     final who = {
       if (name != null && name.trim().isNotEmpty) 'name': name.trim(),
       if (phone != null && phone.trim().isNotEmpty) 'phone': phone.trim(),
@@ -336,7 +358,10 @@ class VSChat {
       _pendingWho.addAll(who);
       return null;
     }
-    final res = await post('/visitor/identify', {..._visitorAuth(creds), ...who});
+    final res = await post('/visitor/identify', {
+      ..._visitorAuth(creds),
+      ...who,
+    });
     final data = res['data'];
     if (res['status'] != 'OK' || data is! Map) {
       throw StateError((res['error_message'] ?? t('openFailed')).toString());
@@ -351,7 +376,8 @@ class VSChat {
   static void forgetVisitor() => options.storage.remove(_visitorKey);
 
   static final Map<String, String> _pendingWho = {};
-  static String get _visitorKey => 'vschat_visitor:${options.visitor?.key ?? ''}';
+  static String get _visitorKey =>
+      'vschat_visitor:${options.visitor?.key ?? ''}';
 
   static ({String id, String secret})? _visitorCreds() {
     final raw = options.storage.getString(_visitorKey);
@@ -364,8 +390,10 @@ class VSChat {
     }
   }
 
-  static Map<String, String> _visitorAuth(({String id, String secret}) c) =>
-      {'visitor_id': c.id, 'visitor_secret': c.secret};
+  static Map<String, String> _visitorAuth(({String id, String secret}) c) => {
+    'visitor_id': c.id,
+    'visitor_secret': c.secret,
+  };
 
   /// A start answers with the secret ONCE; keep it.
   static void _rememberVisitor(Map<String, dynamic> session) {
@@ -373,7 +401,10 @@ class VSChat {
     if (secret != null) {
       options.storage.setString(
         _visitorKey,
-        jsonEncode({'id': session['user_id'].toString(), 'secret': secret.toString()}),
+        jsonEncode({
+          'id': session['user_id'].toString(),
+          'secret': secret.toString(),
+        }),
       );
       _pendingWho.clear();
     }
@@ -394,12 +425,15 @@ class VSChat {
     final nav = Navigator.of(context, rootNavigator: true);
     _busy(context);
     Map<String, dynamic> body(({String id, String secret})? c) => {
-          'topic': topic,
-          if (message != null && message.isNotEmpty) 'message': message,
-          if (c != null) ..._visitorAuth(c) else ..._pendingWho,
-        };
+      'topic': topic,
+      if (message != null && message.isNotEmpty) 'message': message,
+      if (c != null) ..._visitorAuth(c) else ..._pendingWho,
+    };
     var creds = _visitorCreds();
-    var res = await post(creds != null ? '/visitor/resume' : '/visitor/start', body(creds));
+    var res = await post(
+      creds != null ? '/visitor/resume' : '/visitor/start',
+      body(creds),
+    );
     if (creds != null && res['status_code'] == 401) {
       forgetVisitor();
       creds = null;
@@ -413,7 +447,10 @@ class VSChat {
       _rememberVisitor(session);
       await open(context, session, presentation: presentation);
     } else {
-      await (options.notify ?? _notify)(context, (res['error_message'] ?? t('openFailed')).toString());
+      await (options.notify ?? _notify)(
+        context,
+        (res['error_message'] ?? t('openFailed')).toString(),
+      );
     }
   }
 
@@ -427,7 +464,12 @@ class VSChat {
     final rooms = res['status'] == 'OK' && data is Map ? data['rooms'] : null;
     return [
       for (final r in (rooms is List ? rooms : const []).whereType<Map>())
-        {'channel_id': r['channel_id'], 'name': r['name'], 'channel_type': r['topic'], 'last_opened_at': r['created_at']},
+        {
+          'channel_id': r['channel_id'],
+          'name': r['name'],
+          'channel_type': r['topic'],
+          'last_opened_at': r['created_at'],
+        },
     ];
   }
 
@@ -439,7 +481,12 @@ class VSChat {
     Map<String, dynamic> cfg;
     try {
       final dio = await options.api();
-      final res = _map((await dio.get('/visitor/config', queryParameters: {'key': v.key})).data);
+      final res = _map(
+        (await dio.get(
+          '/visitor/config',
+          queryParameters: {'key': v.key},
+        )).data,
+      );
       if (res['status'] != 'OK' || res['data'] is! Map) return [];
       cfg = _map(res['data']);
     } on DioException {
@@ -447,9 +494,12 @@ class VSChat {
     }
     final shown = cfg['show_topics'] == true ? cfg['topics'] : null;
     final topics = shown is List && shown.isNotEmpty
-        ? shown.whereType<Map>().map((x) => {'topic': x['code'], 'name': x['name']}).toList()
+        ? shown
+              .whereType<Map>()
+              .map((x) => {'topic': x['code'], 'name': x['name']})
+              .toList()
         : [
-            {'topic': cfg['default_topic'], 'name': null}
+            {'topic': cfg['default_topic'], 'name': null},
           ];
     return [
       for (final x in topics) {...x, 'detail_prompt': t('howCanWeHelp')},
@@ -457,23 +507,19 @@ class VSChat {
   }
 
   static void _busy(BuildContext context) => showDialog<void>(
-        context: context,
-        barrierDismissible: false,
-        useRootNavigator: true,
-        builder: (_) => const PopScope(
-          canPop: false,
-          child: Center(child: CircularProgressIndicator()),
-        ),
-      );
+    context: context,
+    barrierDismissible: false,
+    useRootNavigator: true,
+    builder: (_) => const PopScope(
+      canPop: false,
+      child: Center(child: CircularProgressIndicator()),
+    ),
+  );
 
   static List<ChatMember> _members(Object? rows) => [
-        for (final r in (rows is List ? rows : const []).whereType<Map>())
-          ChatMember(
-            id: (r['official_code'] ?? r['user_code'] ?? '').toString(),
-            name: r['name']?.toString(),
-            role: (r['role'] ?? r['user_class'])?.toString(),
-          ),
-      ];
+    for (final r in (rows is List ? rows : const []).whereType<Map>())
+      ChatMember.fromJson(r),
+  ];
 
   static Future<bool?> _confirm(BuildContext context, String message) =>
       showDialog<bool>(
@@ -483,7 +529,11 @@ class VSChat {
           message: message,
           buttons: [
             _DialogButton(label: t('no'), onTap: () => Navigator.pop(c, false)),
-            _DialogButton(label: t('yes'), filled: true, onTap: () => Navigator.pop(c, true)),
+            _DialogButton(
+              label: t('yes'),
+              filled: true,
+              onTap: () => Navigator.pop(c, true),
+            ),
           ],
         ),
       );
@@ -494,7 +544,13 @@ class VSChat {
         builder: (c) => _Dialog(
           icon: Icons.error_outline_rounded,
           message: message,
-          buttons: [_DialogButton(label: t('ok'), filled: true, onTap: () => Navigator.pop(c))],
+          buttons: [
+            _DialogButton(
+              label: t('ok'),
+              filled: true,
+              onTap: () => Navigator.pop(c),
+            ),
+          ],
         ),
       );
 
@@ -503,8 +559,8 @@ class VSChat {
 
   static List<Map<String, dynamic>> _list(Map<String, dynamic> res) =>
       res['status'] == 'OK' && res['data'] is List
-          ? (res['data'] as List).whereType<Map>().map(_map).toList()
-          : [];
+      ? (res['data'] as List).whereType<Map>().map(_map).toList()
+      : [];
 }
 
 /// A public app with no backend: chat-service's address and the app's
@@ -545,11 +601,11 @@ class VSChatOptions {
     this.overlayContext,
     this.topicArtwork,
     this.topicDefaultIcon = Icons.forum_outlined,
-  })  : visitor = null,
-        theme = theme ?? ChatTheme.houExpress(),
-        language = language ?? (() => 'en'),
-        logger = logger ?? ConsoleLogger(),
-        storage = storage ?? MemoryStorageAdapter();
+  }) : visitor = null,
+       theme = theme ?? ChatTheme.houExpress(),
+       language = language ?? (() => 'en'),
+       logger = logger ?? ConsoleLogger(),
+       storage = storage ?? MemoryStorageAdapter();
 
   /// VISITOR mode: a public app with no backend of its own. Give it a
   /// persistent [storage] (SharedPreferencesAdapter): that is where the
@@ -572,25 +628,30 @@ class VSChatOptions {
     this.overlayContext,
     this.topicArtwork,
     this.topicDefaultIcon = Icons.forum_outlined,
-  })  : visitor = VSChatVisitor(baseUrl: baseUrl.replaceAll(RegExp(r'/+$'), ''), key: key),
-        api = _visitorApi(baseUrl.replaceAll(RegExp(r'/+$'), '')),
-        authorization = null,
-        endpoints = const VSChatEndpoints(),
-        confirmStart = false,
-        canResolve = false,
-        confirm = null,
-        theme = theme ?? ChatTheme.houExpress(),
-        language = language ?? (() => 'en'),
-        logger = logger ?? ConsoleLogger(),
-        storage = storage ?? MemoryStorageAdapter();
+  }) : visitor = VSChatVisitor(
+         baseUrl: baseUrl.replaceAll(RegExp(r'/+$'), ''),
+         key: key,
+       ),
+       api = _visitorApi(baseUrl.replaceAll(RegExp(r'/+$'), '')),
+       authorization = null,
+       endpoints = const VSChatEndpoints(),
+       confirmStart = false,
+       canResolve = false,
+       confirm = null,
+       theme = theme ?? ChatTheme.houExpress(),
+       language = language ?? (() => 'en'),
+       logger = logger ?? ConsoleLogger(),
+       storage = storage ?? MemoryStorageAdapter();
 
   static Future<Dio> Function() _visitorApi(String baseUrl) {
-    final dio = Dio(BaseOptions(
-      baseUrl: baseUrl,
-      headers: const {'Accept': 'application/json'},
-      connectTimeout: const Duration(seconds: 10),
-      receiveTimeout: const Duration(seconds: 15),
-    ));
+    final dio = Dio(
+      BaseOptions(
+        baseUrl: baseUrl,
+        headers: const {'Accept': 'application/json'},
+        connectTimeout: const Duration(seconds: 10),
+        receiveTimeout: const Duration(seconds: 15),
+      ),
+    );
     return () async => dio;
   }
 
@@ -698,11 +759,11 @@ class VSChatAlerts {
 
   /// Everything off - the count still updates, it just never announces itself.
   const VSChatAlerts.silent()
-      : pulse = false,
-        toast = false,
-        sound = false,
-        haptic = false,
-        toastDuration = const Duration(seconds: 6);
+    : pulse = false,
+      toast = false,
+      sound = false,
+      haptic = false,
+      toastDuration = const Duration(seconds: 6);
 
   /// [VSChatUnreadBadge] pops when the count goes up.
   final bool pulse;
@@ -765,7 +826,8 @@ class MemoryStorageAdapter implements ChatStorageAdapter {
   void setString(String key, String value) => _m[key] = value;
 
   @override
-  List<String> getStringList(String key) => (_m[key] as List<String>?) ?? const [];
+  List<String> getStringList(String key) =>
+      (_m[key] as List<String>?) ?? const [];
 
   @override
   void setStringList(String key, List<String> value) => _m[key] = value;
@@ -806,40 +868,50 @@ class _SheetFrameState extends State<_SheetFrame> {
         boxShadow: [BoxShadow(blurRadius: 24, color: Colors.black26)],
       ),
       clipBehavior: Clip.antiAlias,
-      child: Column(children: [
-        GestureDetector(
-          behavior: HitTestBehavior.opaque,
-          onVerticalDragStart: (_) => setState(() => _dragging = true),
-          onVerticalDragUpdate: (d) => setState(
-            () => _size = (_size - d.delta.dy / h).clamp(0.2, 1.0),
-          ),
-          onVerticalDragEnd: (d) {
-            final v = d.primaryVelocity ?? 0;
-            if (_size < widget.initial * 0.7 || v > 1200) {
-              Navigator.of(context).pop();
-              return;
-            }
-            setState(() {
-              _dragging = false;
-              _size = (v < -300 || _size > (widget.initial + 1) / 2) ? 1.0 : widget.initial;
-            });
-          },
-          child: SizedBox(
-            height: 22,
-            child: Center(
-              child: Container(
-                width: 40,
-                height: 4,
-                decoration: BoxDecoration(
-                  color: Colors.black26,
-                  borderRadius: BorderRadius.circular(2),
+      child: Column(
+        children: [
+          GestureDetector(
+            behavior: HitTestBehavior.opaque,
+            onVerticalDragStart: (_) => setState(() => _dragging = true),
+            onVerticalDragUpdate: (d) => setState(
+              () => _size = (_size - d.delta.dy / h).clamp(0.2, 1.0),
+            ),
+            onVerticalDragEnd: (d) {
+              final v = d.primaryVelocity ?? 0;
+              if (_size < widget.initial * 0.7 || v > 1200) {
+                Navigator.of(context).pop();
+                return;
+              }
+              setState(() {
+                _dragging = false;
+                _size = (v < -300 || _size > (widget.initial + 1) / 2)
+                    ? 1.0
+                    : widget.initial;
+              });
+            },
+            child: SizedBox(
+              height: 22,
+              child: Center(
+                child: Container(
+                  width: 40,
+                  height: 4,
+                  decoration: BoxDecoration(
+                    color: Colors.black26,
+                    borderRadius: BorderRadius.circular(2),
+                  ),
                 ),
               ),
             ),
           ),
-        ),
-        Expanded(child: MediaQuery.removePadding(context: context, removeTop: true, child: widget.child)),
-      ]),
+          Expanded(
+            child: MediaQuery.removePadding(
+              context: context,
+              removeTop: true,
+              child: widget.child,
+            ),
+          ),
+        ],
+      ),
     );
   }
 }
@@ -866,18 +938,19 @@ class _RoomState extends State<_Room> {
 
   @override
   Widget build(BuildContext context) => ChatPage(
-        channelType: widget.config.channelType,
-        rxdartAdapter: _streams,
-      );
+    channelType: widget.config.channelType,
+    rxdartAdapter: _streams,
+  );
 }
 
 /// A service's listener callbacks as the streams ChatPage reads - no
 /// reactive library needed. Every consumer passes the current value as
 /// initialData, so broadcast streams need no replay.
-class ChatStreams extends NoOpChatServiceListener implements ChatReactiveAdapter {
+class ChatStreams extends NoOpChatServiceListener
+    implements ChatReactiveAdapter {
   ChatStreams(this.chatService)
-      : currentMessages = chatService.getMessagesCache(),
-        currentTheme = chatService.getSelectedTheme() {
+    : currentMessages = chatService.getMessagesCache(),
+      currentTheme = chatService.getSelectedTheme() {
     chatService.addListener(this);
   }
 
@@ -915,7 +988,11 @@ class ChatStreams extends NoOpChatServiceListener implements ChatReactiveAdapter
 /// (Khmer runs wide) shrinks inside its own button instead of wrapping the
 /// other onto a second line.
 class _Dialog extends StatelessWidget {
-  const _Dialog({required this.icon, required this.message, required this.buttons});
+  const _Dialog({
+    required this.icon,
+    required this.message,
+    required this.buttons,
+  });
 
   final IconData icon;
   final String message;
@@ -937,14 +1014,21 @@ class _Dialog extends StatelessWidget {
             Container(
               width: 64,
               height: 64,
-              decoration: BoxDecoration(color: accent.withValues(alpha: .08), shape: BoxShape.circle),
+              decoration: BoxDecoration(
+                color: accent.withValues(alpha: .08),
+                shape: BoxShape.circle,
+              ),
               child: Icon(icon, color: accent, size: 30),
             ),
             const SizedBox(height: 18),
             Text(
               message,
               textAlign: TextAlign.center,
-              style: const TextStyle(fontSize: 16, height: 1.45, color: Color(0xFF1F2937)),
+              style: const TextStyle(
+                fontSize: 16,
+                height: 1.45,
+                color: Color(0xFF1F2937),
+              ),
             ),
             const SizedBox(height: 24),
             Row(
@@ -963,7 +1047,11 @@ class _Dialog extends StatelessWidget {
 }
 
 class _DialogButton extends StatelessWidget {
-  const _DialogButton({required this.label, required this.onTap, this.filled = false});
+  const _DialogButton({
+    required this.label,
+    required this.onTap,
+    this.filled = false,
+  });
 
   final String label;
   final VoidCallback onTap;
@@ -972,24 +1060,36 @@ class _DialogButton extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final accent = VSChat.options.theme.primaryColor;
-    final shape = RoundedRectangleBorder(borderRadius: BorderRadius.circular(14));
-    final text = FittedBox(fit: BoxFit.scaleDown, child: Text(label, maxLines: 1));
+    final shape = RoundedRectangleBorder(
+      borderRadius: BorderRadius.circular(14),
+    );
+    final text = FittedBox(
+      fit: BoxFit.scaleDown,
+      child: Text(label, maxLines: 1),
+    );
     const size = Size.fromHeight(50);
     const style = TextStyle(fontSize: 15, fontWeight: FontWeight.w600);
     return filled
         ? FilledButton(
             onPressed: onTap,
             style: FilledButton.styleFrom(
-              backgroundColor: accent, foregroundColor: Colors.white,
-              minimumSize: size, shape: shape, elevation: 0, textStyle: style,
+              backgroundColor: accent,
+              foregroundColor: Colors.white,
+              minimumSize: size,
+              shape: shape,
+              elevation: 0,
+              textStyle: style,
             ),
             child: text,
           )
         : OutlinedButton(
             onPressed: onTap,
             style: OutlinedButton.styleFrom(
-              foregroundColor: const Color(0xFF4B5563), backgroundColor: Colors.white,
-              minimumSize: size, shape: shape, textStyle: style,
+              foregroundColor: const Color(0xFF4B5563),
+              backgroundColor: Colors.white,
+              minimumSize: size,
+              shape: shape,
+              textStyle: style,
               side: const BorderSide(color: Color(0xFFD1D5DB)),
             ),
             child: text,

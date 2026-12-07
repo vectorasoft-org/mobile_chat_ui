@@ -6,17 +6,29 @@ import 'models.dart';
 import 'reply_envelope.dart';
 import 'widgets/media_gallery_widget.dart';
 import 'widgets/file_list_widget.dart';
+import 'widgets/user_code_pill.dart';
 
 enum _AttachmentCategory { single, multipleMedia, multipleFiles }
 
 /// Who a received message is from, as the room shows it: their name, the
-/// colour it and their avatar take, and their role when the room has one.
+/// colour it and their avatar take, their chat code, and their role when the
+/// room has one.
 class MessageSender {
   final String name;
   final Color color;
   final String? role;
 
-  const MessageSender({required this.name, required this.color, this.role});
+  /// Their `official_code` - the id the host knows them by. Shown as a pill
+  /// beside the name so two people with the same name stay apart; hidden when
+  /// it is empty or is the name itself.
+  final String? code;
+
+  const MessageSender({
+    required this.name,
+    required this.color,
+    this.role,
+    this.code,
+  });
 }
 
 class MessageBubble extends StatelessWidget {
@@ -73,15 +85,15 @@ class MessageBubble extends StatelessWidget {
             ),
           ]
         : null;
-    final double msgFontSize = 16.sp * appearance.clampedScale;
+    final double msgFontSize = 17.sp * appearance.clampedScale;
     final String? msgFontFamily = appearance.fontFamily;
     // Keep Khmer (and any glyph the chosen Latin family lacks) rendering via
     // the app's inherited font - never let a font choice break Khmer.
     final inheritedFamily = DefaultTextStyle.of(context).style.fontFamily;
     final List<String>? msgFontFallback =
         msgFontFamily != null && inheritedFamily != null
-            ? [inheritedFamily]
-            : null;
+        ? [inheritedFamily]
+        : null;
 
     final sender = this.sender;
     final bubble = GestureDetector(
@@ -179,7 +191,7 @@ class MessageBubble extends StatelessWidget {
                           child: Text(
                             '[Deleted]',
                             style: TextStyle(
-                              fontSize: 12.sp,
+                              fontSize: 13.sp,
                               color: theme.messageDeletedText,
                               fontStyle: FontStyle.italic,
                             ),
@@ -268,7 +280,7 @@ class MessageBubble extends StatelessWidget {
                                                   color:
                                                       theme.messageDeletedText,
                                                   fontStyle: FontStyle.italic,
-                                                  fontSize: 12.sp,
+                                                  fontSize: 13.sp,
                                                 ),
                                               ),
                                             ],
@@ -293,7 +305,8 @@ class MessageBubble extends StatelessWidget {
                                             style: TextStyle(
                                               fontSize: msgFontSize,
                                               fontFamily: msgFontFamily,
-                                              fontFamilyFallback: msgFontFallback,
+                                              fontFamilyFallback:
+                                                  msgFontFallback,
                                               color: message.isDeleted
                                                   ? theme.messageDeletedText
                                                   : (isSelf
@@ -319,7 +332,7 @@ class MessageBubble extends StatelessWidget {
                                               child: Text(
                                                 '[Deleted]',
                                                 style: TextStyle(
-                                                  fontSize: 12.sp,
+                                                  fontSize: 13.sp,
                                                   color:
                                                       theme.messageDeletedText,
                                                   fontStyle: FontStyle.italic,
@@ -372,7 +385,7 @@ class MessageBubble extends StatelessWidget {
                                       style: TextStyle(
                                         color: theme.messageDeletedText,
                                         fontStyle: FontStyle.italic,
-                                        fontSize: 12.sp,
+                                        fontSize: 13.sp,
                                       ),
                                     ),
                                   ],
@@ -478,7 +491,7 @@ class _MessageMeta extends StatelessWidget {
         if (time.isNotEmpty)
           Text(
             time,
-            style: TextStyle(fontSize: 11.sp, color: color),
+            style: TextStyle(fontSize: 12.sp, color: color),
           ),
         if (isSelf && !message.isDeleted)
           Padding(
@@ -513,7 +526,7 @@ class _SenderAvatar extends StatelessWidget {
       child: Text(
         name.isEmpty ? '?' : name.characters.first.toUpperCase(),
         style: TextStyle(
-          fontSize: 13.sp,
+          fontSize: 14.sp,
           color: Colors.white,
           fontWeight: FontWeight.w600,
         ),
@@ -522,7 +535,6 @@ class _SenderAvatar extends StatelessWidget {
   }
 }
 
-/// The sender's name in their colour, with their role as a chip beside it.
 /// The Telegram-style quote above a reply: an accent bar, the quoted author,
 /// and a one-line preview of what they said.
 class _ReplyQuote extends StatelessWidget {
@@ -564,7 +576,7 @@ class _ReplyQuote extends StatelessWidget {
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
                             style: TextStyle(
-                              fontSize: 11.5.sp,
+                              fontSize: 12.5.sp,
                               fontWeight: FontWeight.bold,
                               color: accent,
                             ),
@@ -575,7 +587,7 @@ class _ReplyQuote extends StatelessWidget {
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
                             style: TextStyle(
-                              fontSize: 12.sp,
+                              fontSize: 13.sp,
                               color: theme.messageTimestamp,
                             ),
                           ),
@@ -592,6 +604,8 @@ class _ReplyQuote extends StatelessWidget {
   }
 }
 
+/// The sender's name in their colour, their code as a pill, and their role as
+/// a chip beside it.
 class _SenderLine extends StatelessWidget {
   const _SenderLine({required this.sender});
 
@@ -602,6 +616,8 @@ class _SenderLine extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final role = sender.role;
+    final code = sender.code;
+    final showCode = UserCodePill.visible(code, sender.name);
     return Padding(
       padding: const EdgeInsets.fromLTRB(6, 0, 6, 1),
       child: Row(
@@ -613,12 +629,24 @@ class _SenderLine extends StatelessWidget {
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
               style: TextStyle(
-                fontSize: 12.sp,
+                fontSize: 13.sp,
                 color: sender.color,
                 fontWeight: FontWeight.bold,
               ),
             ),
           ),
+          if (showCode)
+            Flexible(
+              child: Padding(
+                padding: const EdgeInsets.only(left: 6),
+                child: UserCodePill(
+                  code: code!,
+                  name: sender.name,
+                  color: sender.color,
+                  fontSize: 12.sp,
+                ),
+              ),
+            ),
           if (role != null)
             Container(
               margin: const EdgeInsets.only(left: 6),
@@ -630,7 +658,7 @@ class _SenderLine extends StatelessWidget {
               child: Text(
                 role,
                 maxLines: 1,
-                style: TextStyle(fontSize: 11.sp, color: sender.color),
+                style: TextStyle(fontSize: 12.sp, color: sender.color),
               ),
             ),
         ],

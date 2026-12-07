@@ -67,7 +67,7 @@ class _VolumeMeterWidgetState extends State<VolumeMeterWidget> {
           Text(
             widget.timerText,
             style: TextStyle(
-              fontSize: 12.sp,
+              fontSize: 13.sp,
               fontWeight: FontWeight.w600,
               color: theme.textSecondary,
             ),

@@ -30,7 +30,7 @@ class AttachmentMenuHandler {
           leading: const Icon(Icons.download_rounded),
           title: Text(
             ChatLocalizations.downloadAttachment(context),
-            style: TextStyle(fontSize: 16.sp),
+            style: TextStyle(fontSize: 17.sp),
           ),
           onTap: () {
             Navigator.pop(context);
@@ -54,7 +54,7 @@ class AttachmentMenuHandler {
           leading: const Icon(Icons.play_circle_outline),
           title: Text(
             ChatLocalizations.playVideo(context),
-            style: TextStyle(fontSize: 16.sp),
+            style: TextStyle(fontSize: 17.sp),
           ),
           onTap: () {
             Navigator.pop(context);
@@ -68,7 +68,7 @@ class AttachmentMenuHandler {
           leading: const Icon(Icons.download_rounded),
           title: Text(
             ChatLocalizations.downloadAttachment(context),
-            style: TextStyle(fontSize: 16.sp),
+            style: TextStyle(fontSize: 17.sp),
           ),
           onTap: () {
             Navigator.pop(context);
@@ -92,7 +92,7 @@ class AttachmentMenuHandler {
           leading: const Icon(Icons.download_rounded),
           title: Text(
             ChatLocalizations.downloadAttachment(context),
-            style: TextStyle(fontSize: 16.sp),
+            style: TextStyle(fontSize: 17.sp),
           ),
           onTap: () {
             Navigator.pop(context);
@@ -116,7 +116,7 @@ class AttachmentMenuHandler {
           leading: const Icon(Icons.download_rounded),
           title: Text(
             ChatLocalizations.downloadAttachment(context),
-            style: TextStyle(fontSize: 16.sp),
+            style: TextStyle(fontSize: 17.sp),
           ),
           onTap: () {
             Navigator.pop(context);
@@ -140,7 +140,7 @@ class AttachmentMenuHandler {
           leading: const Icon(Icons.download_rounded),
           title: Text(
             ChatLocalizations.downloadAttachment(context),
-            style: TextStyle(fontSize: 16.sp),
+            style: TextStyle(fontSize: 17.sp),
           ),
           onTap: () {
             Navigator.pop(context);
@@ -167,7 +167,7 @@ class AttachmentMenuHandler {
           leading: const Icon(Icons.map_outlined),
           title: Text(
             ChatLocalizations.openInMaps(context),
-            style: TextStyle(fontSize: 16.sp),
+            style: TextStyle(fontSize: 17.sp),
           ),
           onTap: () {
             Navigator.pop(context);
@@ -184,7 +184,7 @@ class AttachmentMenuHandler {
       leading: const Icon(Icons.delete_outline),
       title: Text(
         ChatLocalizations.deleteAttachment(context),
-        style: TextStyle(fontSize: 16.sp),
+        style: TextStyle(fontSize: 17.sp),
       ),
       onTap: () {
         Navigator.pop(context);
@@ -212,7 +212,7 @@ class AttachmentMenuHandler {
                 child: Text(
                   fileName,
                   style: TextStyle(
-                    fontSize: 14.sp,
+                    fontSize: 15.sp,
                     fontWeight: FontWeight.w600,
                   ),
                   maxLines: 2,

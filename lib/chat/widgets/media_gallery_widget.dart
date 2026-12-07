@@ -100,7 +100,7 @@ class _MediaGalleryWidgetState extends State<MediaGalleryWidget> {
                                       style: TextStyle(
                                         color: theme.messageDeletedText,
                                         fontStyle: FontStyle.italic,
-                                        fontSize: 10.sp,
+                                        fontSize: 11.sp,
                                       ),
                                     ),
                                   ],
@@ -128,7 +128,7 @@ class _MediaGalleryWidgetState extends State<MediaGalleryWidget> {
                     SelectableText(
                       widget.message.text!,
                       style: TextStyle(
-                        fontSize: 16.sp,
+                        fontSize: 17.sp,
                         color: widget.message.isDeleted
                             ? theme.messageDeletedText
                             : (widget.isSelf
@@ -151,7 +151,7 @@ class _MediaGalleryWidgetState extends State<MediaGalleryWidget> {
                         child: Text(
                           '[Deleted]',
                           style: TextStyle(
-                            fontSize: 12.sp,
+                            fontSize: 13.sp,
                             color: theme.messageDeletedText,
                             fontStyle: FontStyle.italic,
                           ),

@@ -44,11 +44,28 @@ class ChatSession {
 
 /// One person in a room, as the host knows them.
 class ChatMember {
+  /// The id the room's messages carry as their sender.
   final String id;
+
+  /// The host's official code for this person (`official_code`), when the
+  /// roster sent one. This is what the UI shows beside their name; [id] is
+  /// only the transport key, and the two are not always the same string.
+  final String? code;
+
   final String? name;
   final String? role;
 
-  const ChatMember({required this.id, this.name, this.role});
+  const ChatMember({required this.id, this.code, this.name, this.role});
+
+  /// One roster row. The host sends either `{user_code, user_class}` or
+  /// `{official_code, name, role}`; a host that sends both ids gets the chat
+  /// id as [id] (what messages carry) and the official code as [code].
+  factory ChatMember.fromJson(Map<dynamic, dynamic> r) => ChatMember(
+    id: (r['user_code'] ?? r['user_id'] ?? r['official_code'] ?? '').toString(),
+    code: r['official_code']?.toString(),
+    name: r['name']?.toString(),
+    role: (r['role'] ?? r['user_class'])?.toString(),
+  );
 }
 
 class Message {

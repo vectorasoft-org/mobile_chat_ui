@@ -95,7 +95,7 @@ class LocationMapPreview extends StatelessWidget {
             SizedBox(height: 4.h),
             Text(
               'Map preview unavailable',
-              style: TextStyle(fontSize: 11.sp, color: Colors.grey[700]),
+              style: TextStyle(fontSize: 12.sp, color: Colors.grey[700]),
             ),
           ],
         ),

@@ -318,7 +318,7 @@ class _VideoPlayerWidgetState extends State<VideoPlayerWidget>
                                   widget.title,
                                   style: TextStyle(
                                     color: theme.videoControlIcon,
-                                    fontSize: 16.sp,
+                                    fontSize: 17.sp,
                                     fontWeight: FontWeight.w500,
                                   ),
                                   maxLines: 1,
@@ -461,7 +461,7 @@ class _VideoPlayerWidgetState extends State<VideoPlayerWidget>
                                   '${_formatDuration(_currentPosition)} / ${_formatDuration(_totalDuration)}',
                                   style: TextStyle(
                                     color: theme.videoControlIcon,
-                                    fontSize: 12.sp,
+                                    fontSize: 13.sp,
                                   ),
                                 ),
                                 const Spacer(),
@@ -507,7 +507,7 @@ class _VideoPlayerWidgetState extends State<VideoPlayerWidget>
             textAlign: TextAlign.center,
             style: TextStyle(
               color: theme.videoControlIcon.withValues(alpha: 0.7),
-              fontSize: 16.sp,
+              fontSize: 17.sp,
             ),
           ),
           if (_errorMessage != null) ...[
@@ -517,7 +517,7 @@ class _VideoPlayerWidgetState extends State<VideoPlayerWidget>
               textAlign: TextAlign.center,
               style: TextStyle(
                 color: theme.videoControlIcon.withValues(alpha: 0.54),
-                fontSize: 12.sp,
+                fontSize: 13.sp,
               ),
             ),
           ],

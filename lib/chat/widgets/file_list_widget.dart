@@ -109,7 +109,7 @@ class FileListWidget extends StatelessWidget {
                               Text(
                                 fileName,
                                 style: TextStyle(
-                                  fontSize: 12.sp,
+                                  fontSize: 13.sp,
                                   fontWeight: FontWeight.w500,
                                   color: theme.messageDeletedText,
                                   decoration: TextDecoration.lineThrough,
@@ -121,7 +121,7 @@ class FileListWidget extends StatelessWidget {
                               Text(
                                 '[Deleted]',
                                 style: TextStyle(
-                                  fontSize: 10.sp,
+                                  fontSize: 11.sp,
                                   color: theme.messageDeletedText,
                                   fontStyle: FontStyle.italic,
                                 ),
@@ -166,7 +166,7 @@ class FileListWidget extends StatelessWidget {
                     SelectableText(
                       message.text!,
                       style: TextStyle(
-                        fontSize: 16.sp,
+                        fontSize: 17.sp,
                         color: message.isDeleted
                             ? theme.messageDeletedText
                             : (isSelf
@@ -187,7 +187,7 @@ class FileListWidget extends StatelessWidget {
                         child: Text(
                           '[Deleted]',
                           style: TextStyle(
-                            fontSize: 12.sp,
+                            fontSize: 13.sp,
                             color: theme.messageDeletedText,
                             fontStyle: FontStyle.italic,
                           ),

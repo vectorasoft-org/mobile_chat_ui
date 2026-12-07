@@ -205,7 +205,7 @@ class _AttachmentSheet extends StatelessWidget {
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
                 style: TextStyle(
-                  fontSize: 12,
+                  fontSize: 13,
                   height: 1.3,
                   color: theme.textPrimary,
                 ),

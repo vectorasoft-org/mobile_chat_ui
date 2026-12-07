@@ -456,7 +456,7 @@ class _RecordButtonV2State extends State<RecordButtonV2> {
                       child: Text(
                         ChatLocalizations.slideToCancel(context),
                         style: TextStyle(
-                          fontSize: 10.sp,
+                          fontSize: 11.sp,
                           color: theme.textSecondary,
                           fontWeight: FontWeight.w500,
                         ),
@@ -480,7 +480,7 @@ class _RecordButtonV2State extends State<RecordButtonV2> {
                       child: Text(
                         ChatLocalizations.releaseToCancel(context),
                         style: TextStyle(
-                          fontSize: 10.sp,
+                          fontSize: 11.sp,
                           color: Colors.white,
                           fontWeight: FontWeight.w600,
                         ),

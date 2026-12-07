@@ -313,7 +313,7 @@ class _ChatPageState extends State<ChatPage> {
                         overflow: TextOverflow.ellipsis,
                         style: const TextStyle(
                           color: Colors.white,
-                          fontSize: 17,
+                          fontSize: 18,
                           fontWeight: FontWeight.w600,
                         ),
                       ),
@@ -321,7 +321,7 @@ class _ChatPageState extends State<ChatPage> {
                         ChatLocalizations.text(context, 'members'),
                         style: const TextStyle(
                           color: Colors.white70,
-                          fontSize: 12,
+                          fontSize: 13,
                         ),
                       ),
                     ],
@@ -358,7 +358,8 @@ class _ChatPageState extends State<ChatPage> {
                     return Center(child: const CircularProgressIndicator());
                   }
                   return ChatThemeProvider(
-                    theme: themeSnapshot.data ?? _chatService.getSelectedTheme(),
+                    theme:
+                        themeSnapshot.data ?? _chatService.getSelectedTheme(),
                     child: ChatView(
                       channelId: _channelId ?? '',
                       rxdartAdapter: _rxdartAdapter,
@@ -427,7 +428,15 @@ class _ChatViewState extends State<ChatView> {
         ?.call()
         .then((list) {
           if (!mounted || list.isEmpty) return;
-          setState(() => _members = {for (final m in list) m.id: m});
+          // Indexed by BOTH ids: a message may carry the chat user id or the
+          // official code, and either must find the person.
+          final byId = <String, ChatMember>{};
+          for (final m in list) {
+            if (m.id.isNotEmpty) byId[m.id] = m;
+            final code = m.code;
+            if (code != null && code.isNotEmpty) byId[code] = m;
+          }
+          setState(() => _members = byId);
         })
         .catchError((Object e) {
           // A room without its roster still reads: names come off the messages.
@@ -452,8 +461,10 @@ class _ChatViewState extends State<ChatView> {
     final queued =
         (widget.rxdartAdapter.chatService as RealChatService).queuedCount;
     final text = queued > 0
-        ? ChatLocalizations.text(context, 'offlineQueued')
-            .replaceAll('{n}', '$queued')
+        ? ChatLocalizations.text(
+            context,
+            'offlineQueued',
+          ).replaceAll('{n}', '$queued')
         : ChatLocalizations.text(context, 'offlineBanner');
     return Container(
       width: double.infinity,
@@ -465,7 +476,7 @@ class _ChatViewState extends State<ChatView> {
       child: Text(
         text,
         textAlign: TextAlign.center,
-        style: TextStyle(fontSize: 12.sp, color: theme.messageTimestamp),
+        style: TextStyle(fontSize: 13.sp, color: theme.messageTimestamp),
       ),
     );
   }
@@ -496,11 +507,21 @@ class _ChatViewState extends State<ChatView> {
       message.author,
       member?.name,
     ].firstWhere((n) => n != null && n.trim().isNotEmpty, orElse: () => null);
+    final code = _officialCodeOf(member) ?? message.sender;
     return MessageSender(
       name: name ?? message.sender,
       color: roles.colorOf(message.sender, member?.role),
       role: role,
+      // The roster's official code is the id the host knows them by; the
+      // message's own id is only a fallback for a room with no roster.
+      code: code,
     );
+  }
+
+  /// The roster's official code for [member], or null when it sent none.
+  static String? _officialCodeOf(ChatMember? member) {
+    final code = member?.code?.trim();
+    return code == null || code.isEmpty ? null : code;
   }
 
   @override
@@ -787,7 +808,7 @@ class _ChatViewState extends State<ChatView> {
             },
             child: const Text(
               'Go Back',
-              style: TextStyle(color: Colors.white, fontSize: 16),
+              style: TextStyle(color: Colors.white, fontSize: 17),
             ),
           ),
         ],
@@ -1084,7 +1105,7 @@ class _ChatViewState extends State<ChatView> {
             ),
             child: Text(
               attachment['fallback'] ?? '[Unsupported Attachment]',
-              style: TextStyle(fontSize: 12.sp),
+              style: TextStyle(fontSize: 13.sp),
             ),
           ),
         );
@@ -1264,7 +1285,7 @@ class _ChatViewState extends State<ChatView> {
           child: Text(
             '[Malformed Attachment]',
             style: TextStyle(
-              fontSize: 12.sp,
+              fontSize: 13.sp,
               color: Colors.red[700],
               fontStyle: FontStyle.italic,
             ),
@@ -1324,7 +1345,7 @@ class _ChatViewState extends State<ChatView> {
           ),
           child: Text(
             'Audio file (invalid)',
-            style: TextStyle(fontSize: 12.sp, color: Colors.black54),
+            style: TextStyle(fontSize: 13.sp, color: Colors.black54),
           ),
         ),
       );
@@ -1380,7 +1401,7 @@ class _ChatViewState extends State<ChatView> {
                         Text(
                           fileName,
                           style: TextStyle(
-                            fontSize: 12.sp,
+                            fontSize: 13.sp,
                             fontWeight: FontWeight.w500,
                             overflow: TextOverflow.ellipsis,
                             color: isSelf ? Colors.white : Colors.black,
@@ -1391,7 +1412,7 @@ class _ChatViewState extends State<ChatView> {
                         Text(
                           fileSizeStr,
                           style: TextStyle(
-                            fontSize: 10.sp,
+                            fontSize: 11.sp,
                             color: isSelf ? Colors.white70 : Colors.grey[600],
                           ),
                         ),
@@ -1427,7 +1448,7 @@ class _ChatViewState extends State<ChatView> {
           ),
           child: Text(
             'Video (invalid)',
-            style: TextStyle(fontSize: 12.sp, color: Colors.black54),
+            style: TextStyle(fontSize: 13.sp, color: Colors.black54),
           ),
         ),
       );
@@ -1539,7 +1560,7 @@ class _ChatViewState extends State<ChatView> {
           ),
           child: Text(
             'Location (invalid)',
-            style: TextStyle(fontSize: 12.sp, color: Colors.black54),
+            style: TextStyle(fontSize: 13.sp, color: Colors.black54),
           ),
         ),
       );
@@ -1593,7 +1614,7 @@ class _ChatViewState extends State<ChatView> {
                       Text(
                         title,
                         style: TextStyle(
-                          fontSize: 13.sp,
+                          fontSize: 14.sp,
                           fontWeight: FontWeight.w600,
                           overflow: TextOverflow.ellipsis,
                           color: isSelf
@@ -1606,7 +1627,7 @@ class _ChatViewState extends State<ChatView> {
                       Text(
                         coords,
                         style: TextStyle(
-                          fontSize: 11.sp,
+                          fontSize: 12.sp,
                           color: isSelf
                               ? theme.messageSentText.withValues(alpha: 0.7)
                               : theme.messageReceivedText.withValues(
@@ -2094,7 +2115,7 @@ class _ChatViewState extends State<ChatView> {
                   leading: const Icon(Icons.copy_rounded),
                   title: Text(
                     ChatLocalizations.copyMessage(context),
-                    style: TextStyle(fontSize: 16.sp),
+                    style: TextStyle(fontSize: 17.sp),
                   ),
                   onTap: () {
                     Navigator.pop(context);
@@ -2104,15 +2125,15 @@ class _ChatViewState extends State<ChatView> {
               if (canDelete)
                 ListTile(
                   leading: const Icon(Icons.delete_outline),
-                title: Text(
-                  ChatLocalizations.deleteMessage(context),
-                  style: TextStyle(fontSize: 16.sp),
+                  title: Text(
+                    ChatLocalizations.deleteMessage(context),
+                    style: TextStyle(fontSize: 17.sp),
+                  ),
+                  onTap: () {
+                    Navigator.pop(context);
+                    _deleteMessage(message);
+                  },
                 ),
-                onTap: () {
-                  Navigator.pop(context);
-                  _deleteMessage(message);
-                },
-              ),
             ],
           ),
         );
@@ -2268,7 +2289,7 @@ class _ChatViewState extends State<ChatView> {
                                           .split('.')
                                           .last
                                           .toUpperCase(),
-                                      style: TextStyle(fontSize: 8.sp),
+                                      style: TextStyle(fontSize: 9.sp),
                                       overflow: TextOverflow.ellipsis,
                                     ),
                                   ),

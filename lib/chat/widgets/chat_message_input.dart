@@ -68,13 +68,13 @@ class _ChatMessageInputState extends State<ChatMessageInput> {
       cursorColor: theme.primaryColor,
       cursorWidth: 1.6,
       cursorRadius: const Radius.circular(2),
-      style: TextStyle(fontSize: 15.sp, height: 1.35, color: theme.inputText),
+      style: TextStyle(fontSize: 16.sp, height: 1.35, color: theme.inputText),
       onTapOutside: (_) => widget.onTapOutside(),
       decoration: InputDecoration(
         isDense: true,
         hintText: ChatLocalizations.inputHint(context),
         hintStyle:
-            TextStyle(fontSize: 15.sp, height: 1.35, color: theme.inputHint),
+            TextStyle(fontSize: 16.sp, height: 1.35, color: theme.inputHint),
         filled: true,
         fillColor: focused ? theme.inputBarBackground : theme.inputFieldFill,
         // One line of text makes the capsule exactly as tall as the 44pt
@@ -82,7 +82,7 @@ class _ChatMessageInputState extends State<ChatMessageInput> {
         // line (a fixed 11pt left it ~2pt short). It grows from there.
         contentPadding: EdgeInsets.symmetric(
           horizontal: 16.0,
-          vertical: ((ChatInputMetrics.control - 15.sp * 1.35) / 2)
+          vertical: ((ChatInputMetrics.control - 16.sp * 1.35) / 2)
               .clamp(6.0, 16.0),
         ),
         border: capsule(Colors.transparent, 1),

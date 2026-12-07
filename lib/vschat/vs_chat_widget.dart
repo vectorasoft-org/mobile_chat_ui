@@ -68,7 +68,7 @@ class _VSChatWidgetState extends State<VSChatWidget> {
   String _query = '';
 
   /// The active topic filter: a topic name, 'all', or 'unread'. Chips are
-  /// ordered by the topic's sort_order, then All, then Unread.
+  /// ordered All first, then the topics by sort_order, then Unread.
   String _chip = 'all';
 
   Color get _primary => VSChat.options.theme.primaryColor;
@@ -543,7 +543,7 @@ class _VSChatWidgetState extends State<VSChatWidget> {
                             overflow: TextOverflow.ellipsis,
                             style: const TextStyle(
                               fontSize: 16,
-                              fontWeight: FontWeight.w600,
+                              fontWeight: FontWeight.normal,
                             ),
                           ),
                         ),

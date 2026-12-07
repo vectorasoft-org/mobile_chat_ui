@@ -141,10 +141,10 @@ class _FileAttachmentPreviewState extends State<FileAttachmentPreview> {
     final materialTheme = Theme.of(context);
     final baseTextStyle =
         materialTheme.textTheme.bodyMedium ??
-        const TextStyle(fontSize: 14, fontFamily: 'Roboto');
+        const TextStyle(fontSize: 15, fontFamily: 'Roboto');
 
     final textStyle = baseTextStyle.copyWith(
-      fontSize: 14.sp,
+      fontSize: 15.sp,
       fontWeight: FontWeight.w500,
       color: textColor,
       backgroundColor: Colors.transparent,
@@ -153,7 +153,7 @@ class _FileAttachmentPreviewState extends State<FileAttachmentPreview> {
 
     widget.logger?.d(
       'FileAttachmentPreview textStyle: '
-      'color=$textColor, fontSize=14.sp, fontWeight=w500, '
+      'color=$textColor, fontSize=15.sp, fontWeight=w500, '
       'baseFamily=${baseTextStyle.fontFamily}, '
       'finalStyle=$textStyle',
     );
@@ -250,7 +250,7 @@ class _FileAttachmentPreviewState extends State<FileAttachmentPreview> {
                             Text(
                               fileSizeStr,
                               style: TextStyle(
-                                fontSize: 10.sp,
+                                fontSize: 11.sp,
                                 color: widget.isSelf
                                     ? Colors.white70
                                     : Colors.grey[600],
