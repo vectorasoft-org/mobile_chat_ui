@@ -85,7 +85,7 @@ class MessageBubble extends StatelessWidget {
             ),
           ]
         : null;
-    final double msgFontSize = 17.sp * appearance.clampedScale;
+    final double msgFontSize = 16.sp * appearance.clampedScale;
     final String? msgFontFamily = appearance.fontFamily;
     // Keep Khmer (and any glyph the chosen Latin family lacks) rendering via
     // the app's inherited font - never let a font choice break Khmer.

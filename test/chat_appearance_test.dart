@@ -309,4 +309,43 @@ void main() {
       expect(text.style!.fontSize! > 16, isTrue);
     });
   });
+
+  group('font slider', () {
+    // The slider used to have 5 divisions over 0.85..1.35, so its stops were
+    // 85/95/105/115/125/135: 100% was not one of them and the thumb snapped
+    // up to 105% as soon as the sheet opened.
+    testWidgets('100% is a stop, so the default reads 100%', (tester) async {
+      ChatCapabilities.current.value = ChatCapabilities.fromJson({
+        'plan': 'premium',
+        'features': {'custom_font': true},
+      });
+      addTearDown(
+        () => ChatCapabilities.current.value = ChatCapabilities.legacy,
+      );
+      tester.view.physicalSize = const Size(1170, 2532);
+      tester.view.devicePixelRatio = 3.0;
+      addTearDown(tester.view.reset);
+      await tester.pumpWidget(
+        ScreenUtilInit(
+          designSize: const Size(390, 844),
+          builder: (_, _) => MaterialApp(
+            home: Scaffold(
+              body: ChatAppearanceSheet(
+                theme: ChatTheme.houExpress(),
+                config: _config(_MemStore()),
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      final slider = tester.widget<Slider>(find.byType(Slider));
+      expect(slider.value, 1.0, reason: 'the default scale is 100%');
+      // Every 5% from 85 to 135 is reachable, 100 included.
+      expect(slider.divisions, 10);
+      expect(slider.min, ChatAppearance.fontScaleMin);
+      expect(slider.max, ChatAppearance.fontScaleMax);
+    });
+  });
 }

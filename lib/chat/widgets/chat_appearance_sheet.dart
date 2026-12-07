@@ -129,7 +129,7 @@ class _ChatAppearanceSheetState extends State<ChatAppearanceSheet> {
                       child: Text(
                         _t('appearanceTitle'),
                         style: TextStyle(
-                          fontSize: 18.sp,
+                          fontSize: 17.sp,
                           fontWeight: FontWeight.w700,
                           color: Colors.black87,
                         ),
@@ -139,6 +139,9 @@ class _ChatAppearanceSheetState extends State<ChatAppearanceSheet> {
                       onPressed: _draft.isDefault
                           ? null
                           : () => _apply(ChatAppearance.defaults),
+                      style: TextButton.styleFrom(
+                        textStyle: TextStyle(fontSize: 15.sp),
+                      ),
                       child: Text(_t('appearanceReset')),
                     ),
                   ],
@@ -171,7 +174,7 @@ class _ChatAppearanceSheetState extends State<ChatAppearanceSheet> {
     child: Text(
       text,
       style: TextStyle(
-        fontSize: 12.sp,
+        fontSize: 14.sp,
         fontWeight: FontWeight.w600,
         color: Colors.grey[600],
         letterSpacing: 0.3,
@@ -335,7 +338,7 @@ class _ChatAppearanceSheetState extends State<ChatAppearanceSheet> {
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
               textAlign: TextAlign.center,
-              style: TextStyle(fontSize: 10.sp, color: Colors.grey[700]),
+              style: TextStyle(fontSize: 11.sp, color: Colors.grey[700]),
             ),
           ),
         ],
@@ -469,6 +472,7 @@ class _ChatAppearanceSheetState extends State<ChatAppearanceSheet> {
               label: Text(
                 _t(key),
                 style: TextStyle(
+                  fontSize: 14.sp,
                   fontFamily: ChatAppearance(fontStyle: style).fontFamily,
                 ),
               ),
@@ -495,7 +499,10 @@ class _ChatAppearanceSheetState extends State<ChatAppearanceSheet> {
               value: _draft.clampedScale,
               min: ChatAppearance.fontScaleMin,
               max: ChatAppearance.fontScaleMax,
-              divisions: 5,
+              // 0.05 steps, so 100% is a stop of its own. With 5 divisions the
+              // stops were 85/95/105/115/125/135 and the thumb snapped 100%
+              // up to 105% the moment the sheet opened.
+              divisions: 10,
               activeColor: accent,
               label: '${(_draft.clampedScale * 100).round()}%',
               onChanged: (v) => _apply(_draft.copyWith(fontScale: v)),
