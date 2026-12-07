@@ -39,8 +39,10 @@ class VSChatWidget extends StatefulWidget {
     this.showAppBar = true,
     this.title,
     this.presentation,
-  }) : assert(mode != VSChatMode.direct || topic != null,
-            'VSChatMode.direct needs a topic');
+  }) : assert(
+         mode != VSChatMode.direct || topic != null,
+         'VSChatMode.direct needs a topic',
+       );
 
   final VSChatMode mode;
 
@@ -105,11 +107,18 @@ class _VSChatWidgetState extends State<VSChatWidget> {
       final topics = await VSChat.topics();
       if (!mounted) return;
       if (topics.length == 1) {
-        await VSChatTopicsView.open(context, topics.first, presentation: widget.presentation);
+        await VSChatTopicsView.open(
+          context,
+          topics.first,
+          presentation: widget.presentation,
+        );
       } else {
         await Navigator.of(context).push(
           MaterialPageRoute(
-            builder: (_) => VSChatTopicsPage(presentation: widget.presentation, topics: topics),
+            builder: (_) => VSChatTopicsPage(
+              presentation: widget.presentation,
+              topics: topics,
+            ),
           ),
         );
       }
@@ -121,8 +130,8 @@ class _VSChatWidgetState extends State<VSChatWidget> {
   Widget build(BuildContext context) {
     final body = !widget.showConversations
         ? (widget.mode == VSChatMode.topics
-            ? VSChatTopicsView(presentation: widget.presentation)
-            : _StartCard(onStart: _newChat, color: _primary))
+              ? VSChatTopicsView(presentation: widget.presentation)
+              : _StartCard(onStart: _newChat, color: _primary))
         : _conversations();
 
     return Scaffold(
@@ -149,25 +158,25 @@ class _VSChatWidgetState extends State<VSChatWidget> {
   }
 
   Widget _conversations() => RefreshIndicator(
-        color: _primary,
-        onRefresh: _reload,
-        child: FutureBuilder<List<Map<String, dynamic>>>(
-          future: _rooms,
-          builder: (context, snap) {
-            if (snap.connectionState != ConnectionState.done) {
-              return const Center(child: CircularProgressIndicator());
-            }
-            final all = snap.data ?? const <Map<String, dynamic>>[];
-            // Re-sort and re-filter live as the inbox socket moves counts and
-            // last-activity times: a new message floats its room to the top and
-            // un-archives it without a reopen.
-            return AnimatedBuilder(
-              animation: Listenable.merge([VSChatInbox.counts, VSChatInbox.lastAt]),
-              builder: (context, _) => _list(all),
-            );
-          },
-        ),
-      );
+    color: _primary,
+    onRefresh: _reload,
+    child: FutureBuilder<List<Map<String, dynamic>>>(
+      future: _rooms,
+      builder: (context, snap) {
+        if (snap.connectionState != ConnectionState.done) {
+          return const Center(child: CircularProgressIndicator());
+        }
+        final all = snap.data ?? const <Map<String, dynamic>>[];
+        // Re-sort and re-filter live as the inbox socket moves counts and
+        // last-activity times: a new message floats its room to the top and
+        // un-archives it without a reopen.
+        return AnimatedBuilder(
+          animation: Listenable.merge([VSChatInbox.counts, VSChatInbox.lastAt]),
+          builder: (context, _) => _list(all),
+        );
+      },
+    ),
+  );
 
   Widget _list(List<Map<String, dynamic>> all) {
     final q = _query.toLowerCase();
@@ -189,10 +198,15 @@ class _VSChatWidgetState extends State<VSChatWidget> {
     // Chips come from the topics actually present; the active chip falls back
     // to All when its topic has no visible rooms left.
     final topics = _topicOrder(base);
-    final active = (_chip != 'all' && _chip != 'unread' && !topics.contains(_chip)) ? 'all' : _chip;
+    final active =
+        (_chip != 'all' && _chip != 'unread' && !topics.contains(_chip))
+        ? 'all'
+        : _chip;
     var rows = base;
     if (active == 'unread') {
-      rows = base.where((r) => VSChatInbox.countOf('${r['channel_id']}') > 0).toList();
+      rows = base
+          .where((r) => VSChatInbox.countOf('${r['channel_id']}') > 0)
+          .toList();
     } else if (active != 'all') {
       rows = base.where((r) => _topicOf(r) == active).toList();
     }
@@ -211,16 +225,19 @@ class _VSChatWidgetState extends State<VSChatWidget> {
           ),
         if (topics.length >= 2 && ChatCapabilities.current.value.topics)
           _chips(topics, active),
-        if (rows.isEmpty && all.isNotEmpty) _filteredEmpty(VSChat.t('noConversations')),
+        if (rows.isEmpty && all.isNotEmpty)
+          _filteredEmpty(VSChat.t('noConversations')),
         for (final r in rows) _roomTile(r),
       ],
     );
   }
 
   Widget _filteredEmpty(String text) => Padding(
-        padding: const EdgeInsets.all(28),
-        child: Center(child: Text(text, style: const TextStyle(color: Colors.black54))),
-      );
+    padding: const EdgeInsets.all(28),
+    child: Center(
+      child: Text(text, style: const TextStyle(color: Colors.black54)),
+    ),
+  );
 
   /// Topic names present in [base], ordered by the topic's sort_order then name.
   List<String> _topicOrder(List<Map<String, dynamic>> base) {
@@ -231,22 +248,25 @@ class _VSChatWidgetState extends State<VSChatWidget> {
         sort.putIfAbsent(nm, () => (r['topic_sort'] as num?)?.toInt() ?? 9999);
       }
     }
-    return sort.keys.toList()
-      ..sort((a, b) {
-        final s = sort[a]!.compareTo(sort[b]!);
-        return s != 0 ? s : a.compareTo(b);
-      });
+    return sort.keys.toList()..sort((a, b) {
+      final s = sort[a]!.compareTo(sort[b]!);
+      return s != 0 ? s : a.compareTo(b);
+    });
   }
 
   Widget _chips(List<String> topics, String active) {
     final ids = <MapEntry<String, String>>[
-      for (final t in topics) MapEntry(t, t),
       MapEntry('all', VSChat.t('all')),
+      for (final t in topics) MapEntry(t, t),
       MapEntry('unread', VSChat.t('unread')),
     ];
     final hsl = HSLColor.fromColor(_primary);
-    final deep = hsl.withLightness((hsl.lightness - 0.09).clamp(0.0, 1.0)).toColor();
-    final glow = hsl.withLightness((hsl.lightness + 0.07).clamp(0.0, 1.0)).toColor();
+    final deep = hsl
+        .withLightness((hsl.lightness - 0.09).clamp(0.0, 1.0))
+        .toColor();
+    final glow = hsl
+        .withLightness((hsl.lightness + 0.07).clamp(0.0, 1.0))
+        .toColor();
     return SingleChildScrollView(
       scrollDirection: Axis.horizontal,
       physics: const BouncingScrollPhysics(),
@@ -263,7 +283,10 @@ class _VSChatWidgetState extends State<VSChatWidget> {
                 deep: deep,
                 glow: glow,
                 onTap: () => setState(
-                    () => _chip = (active == e.key && e.key != 'all') ? 'all' : e.key),
+                  () => _chip = (active == e.key && e.key != 'all')
+                      ? 'all'
+                      : e.key,
+                ),
               ),
             ),
         ],
@@ -334,7 +357,7 @@ class _VSChatWidgetState extends State<VSChatWidget> {
                 fontSize: 14.5,
                 height: 1.25,
                 letterSpacing: selected ? 0.2 : 0,
-                fontWeight: selected ? FontWeight.w700 : FontWeight.w600,
+                fontWeight: FontWeight.normal,
                 color: selected ? Colors.white : const Color(0xFF14171C),
               ),
               child: Text(label),
@@ -346,37 +369,45 @@ class _VSChatWidgetState extends State<VSChatWidget> {
   }
 
   Widget _search() => Padding(
-        padding: const EdgeInsets.fromLTRB(12, 12, 12, 4),
-        child: TextField(
-          onChanged: (v) => setState(() => _query = v.trim()),
-          decoration: InputDecoration(
-            hintText: VSChat.t('search'),
-            prefixIcon: const Icon(Icons.search_rounded),
-            filled: true,
-            fillColor: Colors.white,
-            isDense: true,
-            border: OutlineInputBorder(
-              borderRadius: BorderRadius.circular(14),
-              borderSide: BorderSide(color: Colors.black.withValues(alpha: 0.14), width: 0.7),
-            ),
-            enabledBorder: OutlineInputBorder(
-              borderRadius: BorderRadius.circular(14),
-              borderSide: BorderSide(color: Colors.black.withValues(alpha: 0.14), width: 0.7),
-            ),
-            focusedBorder: OutlineInputBorder(
-              borderRadius: BorderRadius.circular(14),
-              borderSide: BorderSide(color: _primary, width: 1),
-            ),
+    padding: const EdgeInsets.fromLTRB(12, 12, 12, 4),
+    child: TextField(
+      onChanged: (v) => setState(() => _query = v.trim()),
+      decoration: InputDecoration(
+        hintText: VSChat.t('search'),
+        prefixIcon: const Icon(Icons.search_rounded),
+        filled: true,
+        fillColor: Colors.white,
+        isDense: true,
+        border: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(14),
+          borderSide: BorderSide(
+            color: Colors.black.withValues(alpha: 0.14),
+            width: 0.7,
           ),
         ),
-      );
-
+        enabledBorder: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(14),
+          borderSide: BorderSide(
+            color: Colors.black.withValues(alpha: 0.14),
+            width: 0.7,
+          ),
+        ),
+        focusedBorder: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(14),
+          borderSide: BorderSide(color: _primary, width: 1),
+        ),
+      ),
+    ),
+  );
 
   /// A room ABOUT a thing (a package, an order) carries context; a desk room
   /// (Customer service, General) does not. Used only to pick the title/subtitle.
   static bool _isSubject(Map<String, dynamic> r) {
     final c = r['context'];
-    return c is Map && c.values.any((v) => v != null && '$v'.isNotEmpty && v is! Map && v is! List);
+    return c is Map &&
+        c.values.any(
+          (v) => v != null && '$v'.isNotEmpty && v is! Map && v is! List,
+        );
   }
 
   /// The topic a room belongs to, by display name (also the chip label).
@@ -389,7 +420,10 @@ class _VSChatWidgetState extends State<VSChatWidget> {
   static int _lastAtOf(Map<String, dynamic> r) {
     final live = VSChatInbox.lastAtOf(r['channel_id'].toString());
     if (live > 0) return live;
-    return DateTime.tryParse(r['last_opened_at']?.toString() ?? '')?.millisecondsSinceEpoch ?? 0;
+    return DateTime.tryParse(
+          r['last_opened_at']?.toString() ?? '',
+        )?.millisecondsSinceEpoch ??
+        0;
   }
 
   /// Host policy ONLY. A resolved room stays hidden until a newer message
@@ -439,17 +473,26 @@ class _VSChatWidgetState extends State<VSChatWidget> {
   static String _title(Map<String, dynamic> r) {
     final c = r['context'];
     final qr = _isSubject(r) && c is Map ? c['qr_code'] : null;
-    return (qr != null && '$qr'.isNotEmpty ? '$qr' : (r['name'] ?? r['channel_id'])).toString();
+    return (qr != null && '$qr'.isNotEmpty
+            ? '$qr'
+            : (r['name'] ?? r['channel_id']))
+        .toString();
   }
 
   static String _sub(Map<String, dynamic> r) {
     final c = r['context'];
     if (c is! Map || !_isSubject(r)) return '';
-    bool ok(Object? v) => v != null && '$v'.isNotEmpty && v is! Map && v is! List;
+    bool ok(Object? v) =>
+        v != null && '$v'.isNotEmpty && v is! Map && v is! List;
     final pick = [c['receiver_name'], c['receiver_phone']].where(ok);
     if (pick.isNotEmpty) return pick.join(' · ');
     return c.entries
-        .where((e) => !RegExp(r'(^|_)id$').hasMatch('${e.key}') && e.key != 'qr_code' && ok(e.value))
+        .where(
+          (e) =>
+              !RegExp(r'(^|_)id$').hasMatch('${e.key}') &&
+              e.key != 'qr_code' &&
+              ok(e.value),
+        )
         .map((e) => '${e.value}')
         .take(2)
         .join(' · ');
@@ -498,13 +541,19 @@ class _VSChatWidgetState extends State<VSChatWidget> {
                             name,
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
-                            style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w600),
+                            style: const TextStyle(
+                              fontSize: 16,
+                              fontWeight: FontWeight.w600,
+                            ),
                           ),
                         ),
                         if (showTag) ...[
                           const SizedBox(width: 6),
                           Container(
-                            padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 1.5),
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 7,
+                              vertical: 1.5,
+                            ),
                             decoration: BoxDecoration(
                               color: const Color(0xFFF1F2F4),
                               borderRadius: BorderRadius.circular(8),
@@ -512,7 +561,10 @@ class _VSChatWidgetState extends State<VSChatWidget> {
                             child: Text(
                               topic,
                               style: const TextStyle(
-                                  fontSize: 11.5, fontWeight: FontWeight.w600, color: Colors.black87),
+                                fontSize: 11.5,
+                                fontWeight: FontWeight.w600,
+                                color: Colors.black87,
+                              ),
                             ),
                           ),
                         ],
@@ -524,7 +576,10 @@ class _VSChatWidgetState extends State<VSChatWidget> {
                         sub,
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(color: Colors.black87, fontSize: 13),
+                        style: const TextStyle(
+                          color: Colors.black87,
+                          fontSize: 13,
+                        ),
                       ),
                     ],
                   ],
@@ -541,7 +596,10 @@ class _VSChatWidgetState extends State<VSChatWidget> {
                   if (n > 0)
                     Container(
                       margin: const EdgeInsets.only(top: 4),
-                      padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 7,
+                        vertical: 2,
+                      ),
                       decoration: BoxDecoration(
                         color: _primary,
                         borderRadius: BorderRadius.circular(10),
@@ -549,7 +607,10 @@ class _VSChatWidgetState extends State<VSChatWidget> {
                       child: Text(
                         n > 99 ? '99+' : '$n',
                         style: const TextStyle(
-                            color: Colors.white, fontSize: 11.5, fontWeight: FontWeight.w700),
+                          color: Colors.white,
+                          fontSize: 11.5,
+                          fontWeight: FontWeight.w700,
+                        ),
                       ),
                     )
                   else
@@ -578,24 +639,35 @@ class _VSChatWidgetState extends State<VSChatWidget> {
       mainAxisSize: MainAxisSize.min,
       children: [
         tile,
-        const Divider(height: 1, thickness: 0.6, indent: 78, color: Color(0xFFE3E5E8)),
+        const Divider(
+          height: 1,
+          thickness: 0.6,
+          indent: 78,
+          color: Color(0xFFE3E5E8),
+        ),
       ],
     );
   }
 
   static String _contextLine(Object? ctx) => ctx is Map
       ? ctx.values
-          .where((v) => v != null && '$v'.isNotEmpty && v is! Map && v is! List)
-          .take(3)
-          .join(' · ')
+            .where(
+              (v) => v != null && '$v'.isNotEmpty && v is! Map && v is! List,
+            )
+            .take(3)
+            .join(' · ')
       : '';
 
   static String _searchText(Map<String, dynamic> r) =>
-      '${r['name'] ?? ''} ${r['channel_id']} ${_contextLine(r['context'])}'.toLowerCase();
+      '${r['name'] ?? ''} ${r['channel_id']} ${_contextLine(r['context'])}'
+          .toLowerCase();
 
   /// [_when] from an epoch-ms time (the live last-activity key).
-  static String _whenFromMs(int ms) =>
-      ms <= 0 ? '' : _when(DateTime.fromMillisecondsSinceEpoch(ms).toUtc().toIso8601String());
+  static String _whenFromMs(int ms) => ms <= 0
+      ? ''
+      : _when(
+          DateTime.fromMillisecondsSinceEpoch(ms).toUtc().toIso8601String(),
+        );
 
   /// Today: 14:05. This year: 09-24. Older: 2025-12-31.
   static String _when(String? at) {
@@ -606,7 +678,9 @@ class _VSChatWidgetState extends State<VSChatWidget> {
     if (d.year == now.year && d.month == now.month && d.day == now.day) {
       return '${two(d.hour)}:${two(d.minute)}';
     }
-    return d.year == now.year ? '${two(d.month)}-${two(d.day)}' : '${d.year}-${two(d.month)}-${two(d.day)}';
+    return d.year == now.year
+        ? '${two(d.month)}-${two(d.day)}'
+        : '${d.year}-${two(d.month)}-${two(d.day)}';
   }
 }
 
@@ -649,7 +723,11 @@ class VSChatButton extends StatelessWidget {
       icon: Badge(
         isLabelVisible: alert,
         smallSize: 8,
-        child: Icon(alert ? Icons.chat_bubble_rounded : icon, size: size, color: c),
+        child: Icon(
+          alert ? Icons.chat_bubble_rounded : icon,
+          size: size,
+          color: c,
+        ),
       ),
     );
   }
@@ -666,15 +744,15 @@ class VSChatTopicsPage extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Scaffold(
-        backgroundColor: const Color(0xFFF6F7F9),
-        appBar: AppBar(
-          title: Text(VSChat.t('newChat')),
-          backgroundColor: VSChat.options.theme.primaryColor,
-          foregroundColor: Colors.white,
-          elevation: 0,
-        ),
-        body: VSChatTopicsView(presentation: presentation, topics: topics),
-      );
+    backgroundColor: const Color(0xFFF6F7F9),
+    appBar: AppBar(
+      title: Text(VSChat.t('newChat')),
+      backgroundColor: VSChat.options.theme.primaryColor,
+      foregroundColor: Colors.white,
+      elevation: 0,
+    ),
+    body: VSChatTopicsView(presentation: presentation, topics: topics),
+  );
 }
 
 /// The host's topics for this user. One with a question asks it first
@@ -718,8 +796,9 @@ class VSChatTopicsView extends StatefulWidget {
 }
 
 class _VSChatTopicsViewState extends State<VSChatTopicsView> {
-  late Future<List<Map<String, dynamic>>> _topics =
-      widget.topics != null ? Future.value(widget.topics!) : VSChat.topics();
+  late Future<List<Map<String, dynamic>>> _topics = widget.topics != null
+      ? Future.value(widget.topics!)
+      : VSChat.topics();
 
   @override
   Widget build(BuildContext context) {
@@ -728,7 +807,8 @@ class _VSChatTopicsViewState extends State<VSChatTopicsView> {
       color: primary,
       onRefresh: () async {
         setState(() {
-          _topics = VSChat.topics(); // a block: an arrow would return the Future
+          _topics =
+              VSChat.topics(); // a block: an arrow would return the Future
         });
         await _topics;
       },
@@ -741,7 +821,10 @@ class _VSChatTopicsViewState extends State<VSChatTopicsView> {
           final topics = snap.data ?? const [];
           if (topics.length == 1) {
             // One topic is not a choice (see VSChatWidget._newChat).
-            return _StartCard(onStart: () => _open(topics.first), color: primary);
+            return _StartCard(
+              onStart: () => _open(topics.first),
+              color: primary,
+            );
           }
           return ListView(
             padding: const EdgeInsets.all(16),
@@ -790,20 +873,29 @@ class _VSChatTopicsViewState extends State<VSChatTopicsView> {
 /// host's text ("What happened?"). Resolves to the answer ('' when left
 /// blank), or null when dismissed.
 class VSChatDetailSheet extends StatefulWidget {
-  const VSChatDetailSheet({super.key, required this.title, required this.question});
+  const VSChatDetailSheet({
+    super.key,
+    required this.title,
+    required this.question,
+  });
 
   final String title;
   final String question;
 
-  static Future<String?> show(BuildContext context, {required String title, required String question}) =>
-      showModalBottomSheet<String>(
-        context: context,
-        isScrollControlled: true,
-        useSafeArea: true,
-        backgroundColor: Colors.white,
-        shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(24))),
-        builder: (_) => VSChatDetailSheet(title: title, question: question),
-      );
+  static Future<String?> show(
+    BuildContext context, {
+    required String title,
+    required String question,
+  }) => showModalBottomSheet<String>(
+    context: context,
+    isScrollControlled: true,
+    useSafeArea: true,
+    backgroundColor: Colors.white,
+    shape: const RoundedRectangleBorder(
+      borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+    ),
+    builder: (_) => VSChatDetailSheet(title: title, question: question),
+  );
 
   @override
   State<VSChatDetailSheet> createState() => _VSChatDetailSheetState();
@@ -822,21 +914,44 @@ class _VSChatDetailSheetState extends State<VSChatDetailSheet> {
   Widget build(BuildContext context) {
     final accent = VSChat.options.theme.primaryColor;
     return Padding(
-      padding: EdgeInsets.fromLTRB(20, 12, 20, 20 + MediaQuery.of(context).viewInsets.bottom),
+      padding: EdgeInsets.fromLTRB(
+        20,
+        12,
+        20,
+        20 + MediaQuery.of(context).viewInsets.bottom,
+      ),
       child: Column(
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           Center(
             child: Container(
-              width: 40, height: 4,
-              decoration: BoxDecoration(color: const Color(0xFFD1D5DB), borderRadius: BorderRadius.circular(2)),
+              width: 40,
+              height: 4,
+              decoration: BoxDecoration(
+                color: const Color(0xFFD1D5DB),
+                borderRadius: BorderRadius.circular(2),
+              ),
             ),
           ),
           const SizedBox(height: 18),
-          Text(widget.title, style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w700, color: Color(0xFF111827))),
+          Text(
+            widget.title,
+            style: const TextStyle(
+              fontSize: 18,
+              fontWeight: FontWeight.w700,
+              color: Color(0xFF111827),
+            ),
+          ),
           const SizedBox(height: 6),
-          Text(widget.question, style: const TextStyle(fontSize: 15, height: 1.4, color: Color(0xFF4B5563))),
+          Text(
+            widget.question,
+            style: const TextStyle(
+              fontSize: 15,
+              height: 1.4,
+              color: Color(0xFF4B5563),
+            ),
+          ),
           const SizedBox(height: 14),
           TextField(
             controller: _text,
@@ -862,15 +977,23 @@ class _VSChatDetailSheetState extends State<VSChatDetailSheet> {
             ),
           ),
           const SizedBox(height: 8),
-          Text(VSChat.t('notifyNote'), style: const TextStyle(fontSize: 12.5, color: Color(0xFF9CA3AF))),
+          Text(
+            VSChat.t('notifyNote'),
+            style: const TextStyle(fontSize: 12.5, color: Color(0xFF9CA3AF)),
+          ),
           const SizedBox(height: 16),
           FilledButton(
             onPressed: () => Navigator.pop(context, _text.text.trim()),
             style: FilledButton.styleFrom(
               backgroundColor: accent,
               minimumSize: const Size.fromHeight(52),
-              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
-              textStyle: const TextStyle(fontSize: 16, fontWeight: FontWeight.w600),
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(14),
+              ),
+              textStyle: const TextStyle(
+                fontSize: 16,
+                fontWeight: FontWeight.w600,
+              ),
             ),
             child: Text(VSChat.t('startChat')),
           ),
@@ -882,7 +1005,13 @@ class _VSChatDetailSheetState extends State<VSChatDetailSheet> {
 
 /// Initials in a tinted circle.
 class VSChatAvatar extends StatelessWidget {
-  const VSChatAvatar({super.key, required this.label, required this.color, this.size = 48, this.iconRender});
+  const VSChatAvatar({
+    super.key,
+    required this.label,
+    required this.color,
+    this.size = 48,
+    this.iconRender,
+  });
 
   final String label;
   final Color color;
@@ -922,7 +1051,11 @@ class VSChatAvatar extends StatelessWidget {
       backgroundColor: color.withValues(alpha: 0.12),
       child: Text(
         initials.isEmpty ? '#' : initials,
-        style: TextStyle(color: color, fontWeight: FontWeight.w700, fontSize: size * 0.36),
+        style: TextStyle(
+          color: color,
+          fontWeight: FontWeight.w700,
+          fontSize: size * 0.36,
+        ),
       ),
     );
   }
@@ -949,53 +1082,74 @@ class _Card extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Padding(
-        padding: const EdgeInsets.only(bottom: 10),
-        child: Material(
-          color: Colors.white,
-          borderRadius: BorderRadius.circular(16),
-          child: InkWell(
-            borderRadius: BorderRadius.circular(16),
-            onTap: onTap,
-            child: Padding(
-              padding: const EdgeInsets.all(14),
-              child: Row(children: [
-                Container(
-                  width: 42,
-                  height: 42,
-                  decoration: BoxDecoration(
-                    color: color.withValues(alpha: 0.1),
-                    borderRadius: BorderRadius.circular(12),
+    padding: const EdgeInsets.only(bottom: 10),
+    child: Material(
+      color: Colors.white,
+      borderRadius: BorderRadius.circular(16),
+      child: InkWell(
+        borderRadius: BorderRadius.circular(16),
+        onTap: onTap,
+        child: Padding(
+          padding: const EdgeInsets.all(14),
+          child: Row(
+            children: [
+              Container(
+                width: 42,
+                height: 42,
+                decoration: BoxDecoration(
+                  color: color.withValues(alpha: 0.1),
+                  borderRadius: BorderRadius.circular(12),
+                ),
+                child: Center(
+                  child: TopicIcon(
+                    iconRender: iconRender,
+                    fallback: icon,
+                    color: color,
+                    size: 24,
                   ),
-                  child: Center(
-                    child: TopicIcon(
-                      iconRender: iconRender,
-                      fallback: icon,
-                      color: color,
-                      size: 24,
+                ),
+              ),
+              const SizedBox(width: 14),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      title,
+                      style: const TextStyle(
+                        fontSize: 16,
+                        fontWeight: FontWeight.w600,
+                        color: Color(0xFF1C1A19),
+                      ),
                     ),
-                  ),
+                    if (subtitle != null && subtitle!.isNotEmpty)
+                      Text(
+                        subtitle!,
+                        style: const TextStyle(
+                          color: Colors.black87,
+                          fontSize: 13,
+                        ),
+                      ),
+                  ],
                 ),
-                const SizedBox(width: 14),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(title, style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w600, color: Color(0xFF1C1A19))),
-                      if (subtitle != null && subtitle!.isNotEmpty)
-                        Text(subtitle!, style: const TextStyle(color: Colors.black87, fontSize: 13)),
-                    ],
-                  ),
-                ),
-                Icon(Icons.chevron_right_rounded, color: color),
-              ]),
-            ),
+              ),
+              Icon(Icons.chevron_right_rounded, color: color),
+            ],
           ),
         ),
-      );
+      ),
+    ),
+  );
 }
 
 class _Empty extends StatelessWidget {
-  const _Empty({required this.icon, required this.text, this.action, this.onAction, this.color});
+  const _Empty({
+    required this.icon,
+    required this.text,
+    this.action,
+    this.onAction,
+    this.color,
+  });
 
   final IconData icon;
   final String text;
@@ -1005,21 +1159,23 @@ class _Empty extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Padding(
-        padding: const EdgeInsets.only(top: 96),
-        child: Column(children: [
-          Icon(icon, size: 64, color: Colors.black26),
-          const SizedBox(height: 12),
-          Text(text, style: const TextStyle(color: Colors.black87, fontSize: 15)),
-          if (action != null) ...[
-            const SizedBox(height: 16),
-            FilledButton(
-              style: FilledButton.styleFrom(backgroundColor: color),
-              onPressed: onAction,
-              child: Text(action!),
-            ),
-          ],
-        ]),
-      );
+    padding: const EdgeInsets.only(top: 96),
+    child: Column(
+      children: [
+        Icon(icon, size: 64, color: Colors.black26),
+        const SizedBox(height: 12),
+        Text(text, style: const TextStyle(color: Colors.black87, fontSize: 15)),
+        if (action != null) ...[
+          const SizedBox(height: 16),
+          FilledButton(
+            style: FilledButton.styleFrom(backgroundColor: color),
+            onPressed: onAction,
+            child: Text(action!),
+          ),
+        ],
+      ],
+    ),
+  );
 }
 
 class _StartCard extends StatelessWidget {
@@ -1030,10 +1186,10 @@ class _StartCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => _Empty(
-        icon: Icons.forum_rounded,
-        text: VSChat.t('confirmStart'),
-        action: VSChat.t('newChat'),
-        onAction: onStart,
-        color: color,
-      );
+    icon: Icons.forum_rounded,
+    text: VSChat.t('confirmStart'),
+    action: VSChat.t('newChat'),
+    onAction: onStart,
+    color: color,
+  );
 }
