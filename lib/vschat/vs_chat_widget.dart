@@ -155,7 +155,24 @@ class _VSChatWidgetState extends State<VSChatWidget> {
               label: Text(VSChat.t('newChat')),
             )
           : null,
-      body: body,
+      // "New chat" rides the right edge of the reading column on a tablet, so
+      // it stays beside the content instead of stranded in the far corner; on a
+      // phone this is the ordinary bottom-right endFloat.
+      floatingActionButtonLocation:
+          const _ColumnEndFabLocation(_kChatColumnMaxWidth),
+      // Hold the inbox to a centered reading column on a wide screen so it does
+      // not stretch edge to edge and read as sparse. A phone (narrower than the
+      // cap) fills the screen as before.
+      body: LayoutBuilder(
+        builder: (context, c) {
+          final w = c.maxWidth < _kChatColumnMaxWidth
+              ? c.maxWidth
+              : _kChatColumnMaxWidth;
+          return Center(
+            child: SizedBox(width: w, height: c.maxHeight, child: body),
+          );
+        },
+      ),
     );
   }
 
@@ -190,7 +207,7 @@ class _VSChatWidgetState extends State<VSChatWidget> {
       return ListView(
         padding: const EdgeInsets.only(bottom: 96),
         children: [
-          if (all.length > 6) _search(),
+          _search(),
           if (rows.isEmpty) _filteredEmpty(VSChat.t('noMatches')),
           for (final r in rows) _roomTile(r),
         ],
@@ -223,7 +240,7 @@ class _VSChatWidgetState extends State<VSChatWidget> {
     return ListView(
       padding: const EdgeInsets.only(bottom: 96),
       children: [
-        if (all.length > 6) _search(),
+        _search(),
         if (all.isEmpty)
           _Empty(
             icon: Icons.forum_outlined,
@@ -311,7 +328,7 @@ class _VSChatWidgetState extends State<VSChatWidget> {
               key: const ValueKey('vschat-unread'),
               borderRadius: BorderRadius.circular(20),
               onTap: () => setState(() => _chip = active == 'unread' ? 'all' : 'unread'),
-              child: _fpill('${VSChat.t('unread')} · $total', on: active == 'unread'),
+              child: _unreadPill(total, on: active == 'unread'),
             ),
           ],
         ],
@@ -331,35 +348,76 @@ class _VSChatWidgetState extends State<VSChatWidget> {
             width: on ? 1 : 0.8,
           ),
         ),
-        padding: EdgeInsets.fromLTRB(14, 7, trailing != null ? 8 : 14, 7),
+        padding: EdgeInsets.fromLTRB(18, 10, trailing != null ? 10 : 18, 10),
         child: Row(
           mainAxisSize: MainAxisSize.min,
           children: [
             Text(
               label,
               style: TextStyle(
-                fontSize: 13.5,
+                fontSize: 15.5,
                 fontWeight: on ? FontWeight.w700 : FontWeight.w600,
                 color: on ? _primary : const Color(0xFF14171C),
               ),
             ),
             if (trailing != null) ...[
-              const SizedBox(width: 2),
-              Icon(trailing, size: 18, color: on ? _primary : const Color(0xFF6B7280)),
+              const SizedBox(width: 3),
+              Icon(trailing, size: 20, color: on ? _primary : const Color(0xFF6B7280)),
             ],
           ],
         ),
       );
+
+  /// The unread count beside the Channels button. Solid brand red with a soft
+  /// glow so it is the one thing on the bar that asks to be pressed; while it
+  /// IS the active filter it inverts to red-on-white inside a red ring, so the
+  /// two states are never confused with each other.
+  Widget _unreadPill(int total, {required bool on}) => Container(
+    decoration: BoxDecoration(
+      color: on ? Colors.white : _primary,
+      borderRadius: BorderRadius.circular(20),
+      border: Border.all(color: _primary, width: on ? 1.5 : 1),
+      boxShadow: on
+          ? null
+          : [
+              BoxShadow(
+                color: _primary.withValues(alpha: 0.30),
+                blurRadius: 10,
+                offset: const Offset(0, 3),
+              ),
+            ],
+    ),
+    padding: const EdgeInsets.fromLTRB(14, 10, 16, 10),
+    child: Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Icon(
+          Icons.mark_chat_unread_rounded,
+          size: 17,
+          color: on ? _primary : Colors.white,
+        ),
+        const SizedBox(width: 7),
+        Text(
+          '${VSChat.t('unread')} · $total',
+          style: TextStyle(
+            fontSize: 15.5,
+            fontWeight: FontWeight.w700,
+            color: on ? _primary : Colors.white,
+          ),
+        ),
+      ],
+    ),
+  );
 
   /// One row in the Channels menu: a check when active, the channel name, and
   /// its room count on the right.
   PopupMenuItem<String> _fitem(String value, String label, int count, bool sel) =>
       PopupMenuItem<String>(
         value: value,
-        height: 44,
+        height: 50,
         child: Row(
           children: [
-            Icon(Icons.check_rounded, size: 18, color: sel ? _primary : Colors.transparent),
+            Icon(Icons.check_rounded, size: 20, color: sel ? _primary : Colors.transparent),
             const SizedBox(width: 10),
             Expanded(
               child: Text(
@@ -367,7 +425,7 @@ class _VSChatWidgetState extends State<VSChatWidget> {
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
                 style: TextStyle(
-                  fontSize: 14.5,
+                  fontSize: 15.5,
                   fontWeight: sel ? FontWeight.w700 : FontWeight.w500,
                   color: sel ? _primary : const Color(0xFF14171C),
                 ),
@@ -377,7 +435,7 @@ class _VSChatWidgetState extends State<VSChatWidget> {
               Padding(
                 padding: const EdgeInsets.only(left: 10),
                 child: Text('$count',
-                    style: const TextStyle(fontSize: 12.5, color: Color(0xFF6B7280))),
+                    style: const TextStyle(fontSize: 13, color: Color(0xFF6B7280))),
               ),
           ],
         ),
@@ -413,33 +471,37 @@ class _VSChatWidgetState extends State<VSChatWidget> {
     return 'all';
   }
 
+  /// The search field, always on screen (it used to appear only past six
+  /// rooms, which left the top of a short list bare). A soft filled pill with
+  /// no resting border, like the web console's "Search chats".
   Widget _search() => Padding(
-    padding: const EdgeInsets.fromLTRB(12, 12, 12, 4),
+    padding: const EdgeInsets.fromLTRB(12, 12, 12, 8),
     child: TextField(
       onChanged: (v) => setState(() => _query = v.trim()),
+      style: const TextStyle(fontSize: 15.5),
       decoration: InputDecoration(
         hintText: VSChat.t('search'),
-        prefixIcon: const Icon(Icons.search_rounded),
+        hintStyle: const TextStyle(fontSize: 15.5, color: Color(0xFF98A2B3)),
+        prefixIcon: const Icon(
+          Icons.search_rounded,
+          size: 21,
+          color: Color(0xFF98A2B3),
+        ),
         filled: true,
-        fillColor: Colors.white,
+        fillColor: const Color(0xFFEFF1F3),
         isDense: true,
+        contentPadding: const EdgeInsets.symmetric(vertical: 13),
         border: OutlineInputBorder(
           borderRadius: BorderRadius.circular(14),
-          borderSide: BorderSide(
-            color: Colors.black.withValues(alpha: 0.14),
-            width: 0.7,
-          ),
+          borderSide: BorderSide.none,
         ),
         enabledBorder: OutlineInputBorder(
           borderRadius: BorderRadius.circular(14),
-          borderSide: BorderSide(
-            color: Colors.black.withValues(alpha: 0.14),
-            width: 0.7,
-          ),
+          borderSide: BorderSide.none,
         ),
         focusedBorder: OutlineInputBorder(
           borderRadius: BorderRadius.circular(14),
-          borderSide: BorderSide(color: _primary, width: 1),
+          borderSide: BorderSide(color: _primary, width: 1.2),
         ),
       ),
     ),
@@ -569,7 +631,7 @@ class _VSChatWidgetState extends State<VSChatWidget> {
               VSChatAvatar(
                 label: name,
                 color: _primary,
-                size: 48,
+                size: 52,
                 iconRender: r['icon_render'] is Map
                     ? (r['icon_render'] as Map).cast<String, dynamic>()
                     : null,
@@ -587,8 +649,9 @@ class _VSChatWidgetState extends State<VSChatWidget> {
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
                             style: const TextStyle(
-                              fontSize: 16,
-                              fontWeight: FontWeight.normal,
+                              fontSize: 16.5,
+                              fontWeight: FontWeight.w600,
+                              color: Color(0xFF14171C),
                             ),
                           ),
                         ),
@@ -606,7 +669,7 @@ class _VSChatWidgetState extends State<VSChatWidget> {
                             child: Text(
                               topic,
                               style: const TextStyle(
-                                fontSize: 11.5,
+                                fontSize: 12,
                                 fontWeight: FontWeight.w600,
                                 color: Colors.black87,
                               ),
@@ -622,8 +685,9 @@ class _VSChatWidgetState extends State<VSChatWidget> {
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
                         style: const TextStyle(
-                          color: Colors.black87,
-                          fontSize: 13,
+                          color: Color(0xFF667085),
+                          fontSize: 14,
+                          height: 1.3,
                         ),
                       ),
                     ],
@@ -636,7 +700,7 @@ class _VSChatWidgetState extends State<VSChatWidget> {
                 children: [
                   Text(
                     _whenFromMs(_lastAtOf(r)),
-                    style: const TextStyle(color: Colors.black87, fontSize: 12),
+                    style: const TextStyle(color: Color(0xFF98A2B3), fontSize: 12.5),
                   ),
                   if (n > 0)
                     Container(
@@ -653,7 +717,7 @@ class _VSChatWidgetState extends State<VSChatWidget> {
                         n > 99 ? '99+' : '$n',
                         style: const TextStyle(
                           color: Colors.white,
-                          fontSize: 11.5,
+                          fontSize: 12,
                           fontWeight: FontWeight.w700,
                         ),
                       ),
@@ -1238,3 +1302,28 @@ class _StartCard extends StatelessWidget {
     color: color,
   );
 }
+
+/// The reading-column cap for the inbox on a wide screen (tablet). Below this
+/// width (a phone) the list fills the screen as before; above it the content is
+/// held to this width and centered, so the inbox reads as an intentional column
+/// instead of stretching edge to edge and looking sparse.
+const double _kChatColumnMaxWidth = 600;
+
+/// Keeps the "New chat" button at the bottom-right of the reading column, not
+/// of the screen: on a tablet the column is centered, so `endFloat` would park
+/// the button far out in the empty margin, away from the list it acts on.
+class _ColumnEndFabLocation extends FloatingActionButtonLocation {
+  const _ColumnEndFabLocation(this.maxColumnWidth);
+
+  final double maxColumnWidth;
+
+  @override
+  Offset getOffset(ScaffoldPrelayoutGeometry g) {
+    final base = FloatingActionButtonLocation.endFloat.getOffset(g);
+    final screenWidth = g.scaffoldSize.width;
+    if (screenWidth <= maxColumnWidth) return base;
+    final columnRight = (screenWidth + maxColumnWidth) / 2;
+    return Offset(columnRight - g.floatingActionButtonSize.width - 16, base.dy);
+  }
+}
+

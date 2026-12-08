@@ -40,6 +40,11 @@ import 'services/chat_localizations.dart';
 import 'widgets/file_attachment_preview.dart';
 import 'widgets/location_map_preview.dart';
 
+/// The reading-column cap for the conversation on a wide screen (tablet). Below
+/// this width (a phone) the room fills the screen; above it the messages and
+/// composer are held to this width and centered, matching the inbox list.
+const double _kRoomColumnMaxWidth = 600;
+
 class ChatPage extends StatefulWidget {
   const ChatPage({
     super.key,
@@ -891,48 +896,66 @@ class _ChatViewState extends State<ChatView> {
   @override
   Widget build(BuildContext context) {
     final theme = ChatThemeProvider.of(context);
-    return Stack(
-      children: [
-        Column(
-          children: [
-            Expanded(child: _buildMessagesList()),
-            _buildInputDivider(theme),
-            _buildInputArea(),
-            _buildMinPadding(theme),
-          ],
-        ),
-        ValueListenableBuilder<bool>(
-          valueListenable: _isAtBottomNotifier,
-          builder: (context, isAtBottom, child) {
-            return ValueListenableBuilder<double>(
-              valueListenable: _inputAreaHeightNotifier,
-              builder: (context, inputHeight, _) {
-                return Positioned(
-                  right: 16,
-                  bottom: inputHeight + 16,
-                  child: AnimatedOpacity(
-                    opacity: isAtBottom ? 0 : 1,
-                    duration: const Duration(milliseconds: 300),
-                    child: AnimatedSlide(
-                      offset: isAtBottom ? const Offset(0, 2) : Offset.zero,
-                      duration: const Duration(milliseconds: 300),
-                      child: FloatingActionButton(
-                        mini: true,
-                        backgroundColor: theme.primaryColor,
-                        onPressed: _scrollToBottom,
-                        child: const Icon(
-                          Icons.arrow_downward,
-                          color: Colors.white,
-                        ),
-                      ),
-                    ),
-                  ),
-                );
-              },
-            );
-          },
-        ),
-      ],
+    // On a tablet the conversation is held to a centered reading column so the
+    // messages and composer do not stretch edge to edge; a phone (narrower than
+    // the cap) fills the screen as before. Matches the inbox list's column.
+    return LayoutBuilder(
+      builder: (context, c) {
+        final columnWidth = c.maxWidth < _kRoomColumnMaxWidth
+            ? c.maxWidth
+            : _kRoomColumnMaxWidth;
+        return Center(
+          child: SizedBox(
+            width: columnWidth,
+            height: c.maxHeight,
+            child: Stack(
+              children: [
+                Column(
+                  children: [
+                    Expanded(child: _buildMessagesList()),
+                    _buildInputDivider(theme),
+                    _buildInputArea(),
+                    _buildMinPadding(theme),
+                  ],
+                ),
+                ValueListenableBuilder<bool>(
+                  valueListenable: _isAtBottomNotifier,
+                  builder: (context, isAtBottom, child) {
+                    return ValueListenableBuilder<double>(
+                      valueListenable: _inputAreaHeightNotifier,
+                      builder: (context, inputHeight, _) {
+                        return Positioned(
+                          right: 16,
+                          bottom: inputHeight + 16,
+                          child: AnimatedOpacity(
+                            opacity: isAtBottom ? 0 : 1,
+                            duration: const Duration(milliseconds: 300),
+                            child: AnimatedSlide(
+                              offset: isAtBottom
+                                  ? const Offset(0, 2)
+                                  : Offset.zero,
+                              duration: const Duration(milliseconds: 300),
+                              child: FloatingActionButton(
+                                mini: true,
+                                backgroundColor: theme.primaryColor,
+                                onPressed: _scrollToBottom,
+                                child: const Icon(
+                                  Icons.arrow_downward,
+                                  color: Colors.white,
+                                ),
+                              ),
+                            ),
+                          ),
+                        );
+                      },
+                    );
+                  },
+                ),
+              ],
+            ),
+          ),
+        );
+      },
     );
   }
 
