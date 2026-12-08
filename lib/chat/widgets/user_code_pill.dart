@@ -33,10 +33,10 @@ class UserCodePill extends StatelessWidget {
   /// pushing the name it sits beside out of the row.
   final double maxWidth;
 
-  /// OFF for now: the host does not send a usable `official_code` on messages
-  /// yet, so the pill would show the chat user id instead. Flip to true once
-  /// the roster carries the code - every call site already passes it.
-  static const bool enabled = false;
+  /// TEMPORARILY ON to check the pill against real data. The host does not
+  /// send a usable `official_code` on messages yet, so this may show the chat
+  /// user id - flip back to false once the check is done.
+  static const bool enabled = true;
 
   /// Whether [code] adds anything beside [name].
   static bool visible(String? code, [String? name]) {

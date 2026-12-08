@@ -11,7 +11,7 @@ import '../resolvers/image_resolver.dart';
 import '../services/chat_localizations.dart';
 import '../services/chat_reactive_adapter.dart';
 import '../services/chat_service.dart';
-import '../widgets/user_code_pill.dart';
+import '../widgets/user_code_label.dart';
 import 'video_player_page.dart';
 
 /// Which tab [ChatSharedPage] opens on.
@@ -350,39 +350,24 @@ class _ChatSharedPageState extends State<ChatSharedPage> {
             // only when the roster sent no code.
             final code = (m.code?.isNotEmpty ?? false) ? m.code! : m.id;
             var sub = (m.role?.isNotEmpty ?? false) ? m.role! : cls;
-            // The code now rides beside the name, so a subtitle that would
+            // The code now rides under the name, so a subtitle that would
             // only repeat it is dropped rather than printed twice.
             if (sub == label) sub = '';
+            final showCode = UserCodeLabel.visible(code, label);
             return ListTile(
               tileColor: Colors.white,
               leading: _Avatar(label: label, color: primary),
-              title: Row(
+              title: Text(label, maxLines: 1, overflow: TextOverflow.ellipsis),
+              subtitle: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                mainAxisSize: MainAxisSize.min,
                 children: [
-                  Flexible(
-                    child: Text(
-                      label,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                    ),
-                  ),
-                  // The code beside the name: two people can share a name,
-                  // and the roster is where you tell them apart.
-                  if (UserCodePill.visible(code, label))
-                    Flexible(
-                      child: Padding(
-                        padding: const EdgeInsets.only(left: 6),
-                        child: UserCodePill(
-                          code: code,
-                          name: label,
-                          color: primary,
-                        ),
-                      ),
-                    ),
-                ],
-              ),
-              subtitle: sub.isEmpty
-                  ? null
-                  : Text(
+                  // The code under the name: two people can share a name, and
+                  // the roster is where you tell them apart.
+                  if (showCode)
+                    UserCodeLabel(code: code, name: label, fontSize: 11),
+                  if (sub.isNotEmpty)
+                    Text(
                       sub,
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
@@ -391,6 +376,8 @@ class _ChatSharedPageState extends State<ChatSharedPage> {
                         color: Colors.black54,
                       ),
                     ),
+                ],
+              ),
               trailing: (m.id == me || code == me)
                   ? Chip(
                       label: Text(_t('you')),

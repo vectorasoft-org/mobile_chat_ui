@@ -6,7 +6,7 @@ import 'models.dart';
 import 'reply_envelope.dart';
 import 'widgets/media_gallery_widget.dart';
 import 'widgets/file_list_widget.dart';
-import 'widgets/user_code_pill.dart';
+import 'widgets/user_code_label.dart';
 
 enum _AttachmentCategory { single, multipleMedia, multipleFiles }
 
@@ -604,8 +604,8 @@ class _ReplyQuote extends StatelessWidget {
   }
 }
 
-/// The sender's name in their colour, their code as a pill, and their role as
-/// a chip beside it.
+/// The sender's name in their colour, their role as a chip beside it, and
+/// their code as a small black line underneath.
 class _SenderLine extends StatelessWidget {
   const _SenderLine({required this.sender});
 
@@ -617,48 +617,56 @@ class _SenderLine extends StatelessWidget {
   Widget build(BuildContext context) {
     final role = sender.role;
     final code = sender.code;
-    final showCode = UserCodePill.visible(code, sender.name);
+    final showCode = UserCodeLabel.visible(code, sender.name);
     return Padding(
       padding: const EdgeInsets.fromLTRB(6, 0, 6, 1),
-      child: Row(
+      child: Column(
         mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Flexible(
-            child: Text(
-              sender.name,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: TextStyle(
-                fontSize: 13.sp,
-                color: sender.color,
-                fontWeight: FontWeight.bold,
-              ),
-            ),
-          ),
-          if (showCode)
-            Flexible(
-              child: Padding(
-                padding: const EdgeInsets.only(left: 6),
-                child: UserCodePill(
-                  code: code!,
-                  name: sender.name,
-                  color: sender.color,
-                  fontSize: 12.sp,
+          Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Flexible(
+                child: Text(
+                  sender.name,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    fontSize: 13.sp,
+                    color: sender.color,
+                    fontWeight: FontWeight.bold,
+                  ),
                 ),
               ),
-            ),
-          if (role != null)
-            Container(
-              margin: const EdgeInsets.only(left: 6),
-              padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 1),
-              decoration: BoxDecoration(
-                color: sender.color.withValues(alpha: 0.12),
-                borderRadius: BorderRadius.circular(9),
-              ),
-              child: Text(
-                role,
-                maxLines: 1,
-                style: TextStyle(fontSize: 12.sp, color: sender.color),
+              if (role != null)
+                Container(
+                  margin: const EdgeInsets.only(left: 6),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 6,
+                    vertical: 1,
+                  ),
+                  decoration: BoxDecoration(
+                    color: sender.color.withValues(alpha: 0.12),
+                    borderRadius: BorderRadius.circular(9),
+                  ),
+                  child: Text(
+                    role,
+                    maxLines: 1,
+                    style: TextStyle(fontSize: 12.sp, color: sender.color),
+                  ),
+                ),
+            ],
+          ),
+          // The code sits UNDER the name: a plain fact, not a badge, so it
+          // never competes with the name or the role chip for the eye.
+          if (showCode)
+            Padding(
+              padding: const EdgeInsets.only(top: 1),
+              child: UserCodeLabel(
+                code: code!,
+                name: sender.name,
+                fontSize: 11.sp,
               ),
             ),
         ],

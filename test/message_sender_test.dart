@@ -53,9 +53,15 @@ void main() {
     );
   }
 
-  const pat = MessageSender(name: 'Pat', color: Color(0xFFB45309), role: 'Driver');
+  const pat = MessageSender(
+    name: 'Pat',
+    color: Color(0xFFB45309),
+    role: 'Driver',
+  );
 
-  testWidgets('name and role sit above the text, avatar beside it', (tester) async {
+  testWidgets('name and role sit above the text, avatar beside it', (
+    tester,
+  ) async {
     await pumpBubble(tester, sender: pat);
     expect(find.text('Driver'), findsOneWidget);
     expect(find.text('P'), findsOneWidget);
@@ -78,7 +84,9 @@ void main() {
     expect(find.text('Driver'), findsNothing);
   });
 
-  testWidgets('later messages of a run keep the gutter, not the name', (tester) async {
+  testWidgets('later messages of a run keep the gutter, not the name', (
+    tester,
+  ) async {
     await pumpBubble(tester, sender: pat, startsRun: false);
     expect(find.text('Pat'), findsNothing);
     expect(find.text('P'), findsNothing);
@@ -91,7 +99,9 @@ void main() {
   });
 
   // Same three states as the web widget: clock, one tick, two ticks.
-  testWidgets('own message: clock while sending, one tick sent, two seen', (tester) async {
+  testWidgets('own message: clock while sending, one tick sent, two seen', (
+    tester,
+  ) async {
     await pumpBubble(tester, sending: true);
     expect(find.byIcon(Icons.schedule), findsOneWidget);
     await pumpBubble(tester);
@@ -112,7 +122,10 @@ void main() {
   test('roles colour by role when shown, by person when hidden', () {
     const roles = ChatSenderRoles(colors: {'driver': Color(0xFFB45309)});
     expect(roles.colorOf('driver-71', 'Driver'), const Color(0xFFB45309));
-    expect(roles.colorOf('driver-71', 'driver'), roles.colorOf('driver-99', 'driver'));
+    expect(
+      roles.colorOf('driver-71', 'driver'),
+      roles.colorOf('driver-99', 'driver'),
+    );
     expect(roles.keyOf(null), '');
     const hidden = ChatSenderRoles.hidden();
     expect(hidden.keyOf('driver'), '');
