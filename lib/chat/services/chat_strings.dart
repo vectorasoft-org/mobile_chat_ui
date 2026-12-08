@@ -108,6 +108,7 @@ const Map<String, Map<String, String>> chatStrings = {
     'noMatches': 'No chats match',
     // Conversation list: the channel filter + the staff "done" action.
     'all': 'All',
+    'more': 'More',
     'channels': 'Channels',
     'allChannels': 'All channels',
     'unread': 'Unread',
@@ -228,6 +229,7 @@ const Map<String, Map<String, String>> chatStrings = {
     'showLess': 'បង្ហាញតិចជាងនេះ',
     'noMatches': 'រកមិនឃើញការជជែកទេ',
     'all': 'ទាំងអស់',
+    'more': 'ផ្សេងទៀត',
     'unread': 'មិនទាន់អាន',
     'markDone': 'សម្គាល់ថារួចរាល់',
     'markedDone': 'បានដោះស្រាយ',

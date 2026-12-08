@@ -65,7 +65,8 @@ List<String> _menuValues(WidgetTester tester) => tester
     .map((i) => i.value ?? '')
     .toList();
 
-/// Open the Channels dropdown.
+/// Open the overflow ("More") dropdown that holds the channels past the
+/// inline tabs.
 Future<void> _openChannels(WidgetTester tester) async {
   await tester.tap(find.byKey(const ValueKey('vschat-channels')));
   await tester.pumpAndSettle();
@@ -179,11 +180,16 @@ void main() {
     expect(titles.last, 'Customer Service'); // csA, 100d idle
   });
 
-  testWidgets('Channels menu lists All channels, then channels by sort_order', (tester) async {
+  testWidgets('first channels are inline tabs, the rest go in the dropdown', (tester) async {
     _init(rooms, canResolve: false);
     await _pump(tester);
+    // Three slots: All + the first channel inline, then the overflow dropdown.
+    expect(find.byKey(const ValueKey('vschat-pill-all')), findsOneWidget);
+    expect(find.byKey(const ValueKey('vschat-pill-Package')), findsOneWidget);
+    expect(find.byKey(const ValueKey('vschat-pill-Order')), findsNothing);
     await _openChannels(tester);
-    expect(_menuValues(tester), ['all', 'Package', 'Order', 'Customer Service']);
+    // The dropdown holds the rest, still in sort order.
+    expect(_menuValues(tester), ['Order', 'Customer Service']);
   });
 
   testWidgets('Unread toggle filters to unread rooms only', (tester) async {
@@ -195,16 +201,24 @@ void main() {
     expect(titles, ['ORD-A', 'PKG-C']);
   });
 
-  testWidgets('picking a channel filters to it', (tester) async {
+  testWidgets('picking an inline channel tab filters to it', (tester) async {
     _init(rooms, canResolve: false);
     await _pump(tester);
-    await _openChannels(tester);
-    // Scope to the menu item: the rows also carry a "Package" topic tag.
-    await tester.tap(find.descendant(
-        of: find.byType(PopupMenuItem<String>), matching: find.text('Package')));
+    await tester.tap(find.byKey(const ValueKey('vschat-pill-Package')));
     await tester.pumpAndSettle();
     final titles = _rowTitles(tester)..sort();
     expect(titles, ['PKG-A', 'PKG-C']); // pkgB archived
+  });
+
+  testWidgets('picking a channel from the dropdown filters to it', (tester) async {
+    _init(rooms, canResolve: false);
+    await _pump(tester);
+    await _openChannels(tester);
+    // Scope to the menu item: the rows also carry an "Order" topic tag.
+    await tester.tap(find.descendant(
+        of: find.byType(PopupMenuItem<String>), matching: find.text('Order')));
+    await tester.pumpAndSettle();
+    expect(_rowTitles(tester), ['ORD-A']);
   });
 
   testWidgets('defaultChannel opens the list scoped to that channel', (tester) async {

@@ -293,34 +293,65 @@ class _VSChatWidgetState extends State<VSChatWidget> {
     });
   }
 
-  /// The filter bar: one "Channels" dropdown (All channels + every channel
-  /// present, each with its room count) and, when anything is unread, a global
-  /// "Unread · N" toggle. Replaces the old horizontal pill strip, so the bar
-  /// scales to any number of channels without crowding the width.
+  /// The filter bar: inline channel tabs, All first and then the channels in
+  /// their sort order, capped at [_kMaxPills] so the strip never crowds a
+  /// phone's width. Past the cap the last slot becomes a dropdown holding the
+  /// rest — and it names the active channel while one of them is picked, so
+  /// the current filter is never hidden behind "More". The global "Unread · N"
+  /// toggle sits at the right, outside the scroll, so it is always reachable.
   Widget _filterBar(List<String> topics, String active, List<Map<String, dynamic>> base) {
     final counts = _roomCounts(base);
     final total = VSChatInbox.total.value;
-    final scoped = active != 'all' && active != 'unread';
-    // The button names the active channel when one is picked, else "Channels".
-    final channelsLabel = scoped ? active : VSChat.t('channels');
+    final entries = <String>['all', ...topics];
+    final fits = entries.length <= _kMaxPills;
+    final inline = fits ? entries : entries.take(_kMaxPills - 1).toList();
+    final overflow = fits ? const <String>[] : entries.sublist(_kMaxPills - 1);
+    final inOverflow = overflow.contains(active);
     return Padding(
-      padding: const EdgeInsets.fromLTRB(12, 10, 12, 8),
+      padding: const EdgeInsets.fromLTRB(12, 8, 12, 6),
       child: Row(
         children: [
-          PopupMenuButton<String>(
-            key: const ValueKey('vschat-channels'),
-            tooltip: VSChat.t('channels'),
-            position: PopupMenuPosition.under,
-            color: Colors.white,
-            elevation: 3,
-            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
-            onSelected: (v) => setState(() => _chip = v),
-            itemBuilder: (_) => [
-              _fitem('all', VSChat.t('allChannels'), base.length, active == 'all'),
-              const PopupMenuDivider(),
-              for (final t in topics) _fitem(t, t, counts[t] ?? 0, active == t),
-            ],
-            child: _fpill(channelsLabel, on: scoped, trailing: Icons.expand_more_rounded),
+          Expanded(
+            child: SingleChildScrollView(
+              scrollDirection: Axis.horizontal,
+              child: Row(
+                children: [
+                  for (final e in inline) ...[
+                    InkWell(
+                      key: ValueKey('vschat-pill-$e'),
+                      borderRadius: BorderRadius.circular(20),
+                      onTap: () => setState(() => _chip = e),
+                      child: _fpill(
+                        e == 'all' ? VSChat.t('all') : e,
+                        on: active == e,
+                      ),
+                    ),
+                    const SizedBox(width: 6),
+                  ],
+                  if (overflow.isNotEmpty)
+                    PopupMenuButton<String>(
+                      key: const ValueKey('vschat-channels'),
+                      tooltip: VSChat.t('channels'),
+                      position: PopupMenuPosition.under,
+                      color: Colors.white,
+                      elevation: 3,
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(14),
+                      ),
+                      onSelected: (v) => setState(() => _chip = v),
+                      itemBuilder: (_) => [
+                        for (final t in overflow)
+                          _fitem(t, t, counts[t] ?? 0, active == t),
+                      ],
+                      child: _fpill(
+                        inOverflow ? active : VSChat.t('more'),
+                        on: inOverflow,
+                        trailing: Icons.expand_more_rounded,
+                      ),
+                    ),
+                ],
+              ),
+            ),
           ),
           if (total > 0) ...[
             const SizedBox(width: 8),
@@ -336,9 +367,8 @@ class _VSChatWidgetState extends State<VSChatWidget> {
     );
   }
 
-  /// One filter button: idle is a light-gray pill with a faint border; `on`
-  /// tints it with the brand colour. A lighter twin of the old chip, sized for
-  /// a single standing control rather than a scrolling strip.
+  /// One filter tab: idle is a light-gray pill with a faint border; `on` tints
+  /// it with the brand colour. Compact, because several stand side by side.
   Widget _fpill(String label, {required bool on, IconData? trailing}) => Container(
         decoration: BoxDecoration(
           color: on ? _primary.withValues(alpha: 0.12) : const Color(0xFFEEF0F2),
@@ -348,21 +378,21 @@ class _VSChatWidgetState extends State<VSChatWidget> {
             width: on ? 1 : 0.8,
           ),
         ),
-        padding: EdgeInsets.fromLTRB(18, 10, trailing != null ? 10 : 18, 10),
+        padding: EdgeInsets.fromLTRB(14, 7, trailing != null ? 7 : 14, 7),
         child: Row(
           mainAxisSize: MainAxisSize.min,
           children: [
             Text(
               label,
               style: TextStyle(
-                fontSize: 15.5,
+                fontSize: 14,
                 fontWeight: on ? FontWeight.w700 : FontWeight.w600,
                 color: on ? _primary : const Color(0xFF14171C),
               ),
             ),
             if (trailing != null) ...[
-              const SizedBox(width: 3),
-              Icon(trailing, size: 20, color: on ? _primary : const Color(0xFF6B7280)),
+              const SizedBox(width: 2),
+              Icon(trailing, size: 18, color: on ? _primary : const Color(0xFF6B7280)),
             ],
           ],
         ),
@@ -387,20 +417,20 @@ class _VSChatWidgetState extends State<VSChatWidget> {
               ),
             ],
     ),
-    padding: const EdgeInsets.fromLTRB(14, 10, 16, 10),
+    padding: const EdgeInsets.fromLTRB(11, 7, 13, 7),
     child: Row(
       mainAxisSize: MainAxisSize.min,
       children: [
         Icon(
           Icons.mark_chat_unread_rounded,
-          size: 17,
+          size: 15,
           color: on ? _primary : Colors.white,
         ),
-        const SizedBox(width: 7),
+        const SizedBox(width: 6),
         Text(
           '${VSChat.t('unread')} · $total',
           style: TextStyle(
-            fontSize: 15.5,
+            fontSize: 14,
             fontWeight: FontWeight.w700,
             color: on ? _primary : Colors.white,
           ),
@@ -473,35 +503,41 @@ class _VSChatWidgetState extends State<VSChatWidget> {
 
   /// The search field, always on screen (it used to appear only past six
   /// rooms, which left the top of a short list bare). A soft filled pill with
-  /// no resting border, like the web console's "Search chats".
+  /// no resting border, like the web console's "Search chats" — kept slim, so
+  /// standing above the list it costs a row of height rather than a block.
   Widget _search() => Padding(
-    padding: const EdgeInsets.fromLTRB(12, 12, 12, 8),
-    child: TextField(
-      onChanged: (v) => setState(() => _query = v.trim()),
-      style: const TextStyle(fontSize: 15.5),
-      decoration: InputDecoration(
-        hintText: VSChat.t('search'),
-        hintStyle: const TextStyle(fontSize: 15.5, color: Color(0xFF98A2B3)),
-        prefixIcon: const Icon(
-          Icons.search_rounded,
-          size: 21,
-          color: Color(0xFF98A2B3),
-        ),
-        filled: true,
-        fillColor: const Color(0xFFEFF1F3),
-        isDense: true,
-        contentPadding: const EdgeInsets.symmetric(vertical: 13),
-        border: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(14),
-          borderSide: BorderSide.none,
-        ),
-        enabledBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(14),
-          borderSide: BorderSide.none,
-        ),
-        focusedBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(14),
-          borderSide: BorderSide(color: _primary, width: 1.2),
+    padding: const EdgeInsets.fromLTRB(12, 10, 12, 2),
+    child: SizedBox(
+      height: 38,
+      child: TextField(
+        onChanged: (v) => setState(() => _query = v.trim()),
+        style: const TextStyle(fontSize: 14.5),
+        textAlignVertical: TextAlignVertical.center,
+        decoration: InputDecoration(
+          hintText: VSChat.t('search'),
+          hintStyle: const TextStyle(fontSize: 14.5, color: Color(0xFF98A2B3)),
+          prefixIcon: const Icon(
+            Icons.search_rounded,
+            size: 19,
+            color: Color(0xFF98A2B3),
+          ),
+          prefixIconConstraints: const BoxConstraints(minWidth: 38, minHeight: 38),
+          filled: true,
+          fillColor: const Color(0xFFEFF1F3),
+          isDense: true,
+          contentPadding: const EdgeInsets.fromLTRB(0, 0, 12, 0),
+          border: OutlineInputBorder(
+            borderRadius: BorderRadius.circular(19),
+            borderSide: BorderSide.none,
+          ),
+          enabledBorder: OutlineInputBorder(
+            borderRadius: BorderRadius.circular(19),
+            borderSide: BorderSide.none,
+          ),
+          focusedBorder: OutlineInputBorder(
+            borderRadius: BorderRadius.circular(19),
+            borderSide: BorderSide(color: _primary, width: 1.2),
+          ),
         ),
       ),
     ),
@@ -1308,6 +1344,11 @@ class _StartCard extends StatelessWidget {
 /// held to this width and centered, so the inbox reads as an intentional column
 /// instead of stretching edge to edge and looking sparse.
 const double _kChatColumnMaxWidth = 600;
+
+/// How many channel tabs stand inline on the filter bar. Three is what a phone
+/// holds beside the unread pill without the strip reading as crowded; the last
+/// slot turns into a dropdown as soon as there are more channels than that.
+const int _kMaxPills = 3;
 
 /// Keeps the "New chat" button at the bottom-right of the reading column, not
 /// of the screen: on a tablet the column is centered, so `endFloat` would park
