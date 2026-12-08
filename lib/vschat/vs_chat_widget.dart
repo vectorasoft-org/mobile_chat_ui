@@ -298,7 +298,8 @@ class _VSChatWidgetState extends State<VSChatWidget> {
   /// phone's width. Past the cap the last slot becomes a dropdown holding the
   /// rest — and it names the active channel while one of them is picked, so
   /// the current filter is never hidden behind "More". The global "Unread · N"
-  /// toggle sits at the right, outside the scroll, so it is always reachable.
+  /// toggle is the last tab in the strip — it filters the same list the other
+  /// tabs do, so it belongs among them rather than standing apart.
   Widget _filterBar(List<String> topics, String active, List<Map<String, dynamic>> base) {
     final counts = _roomCounts(base);
     final total = VSChatInbox.total.value;
@@ -309,60 +310,56 @@ class _VSChatWidgetState extends State<VSChatWidget> {
     final inOverflow = overflow.contains(active);
     return Padding(
       padding: const EdgeInsets.fromLTRB(12, 8, 12, 6),
-      child: Row(
-        children: [
-          Expanded(
-            child: SingleChildScrollView(
-              scrollDirection: Axis.horizontal,
-              child: Row(
-                children: [
-                  for (final e in inline) ...[
-                    InkWell(
-                      key: ValueKey('vschat-pill-$e'),
-                      borderRadius: BorderRadius.circular(20),
-                      onTap: () => setState(() => _chip = e),
-                      child: _fpill(
-                        e == 'all' ? VSChat.t('all') : e,
-                        on: active == e,
-                      ),
-                    ),
-                    const SizedBox(width: 6),
-                  ],
-                  if (overflow.isNotEmpty)
-                    PopupMenuButton<String>(
-                      key: const ValueKey('vschat-channels'),
-                      tooltip: VSChat.t('channels'),
-                      position: PopupMenuPosition.under,
-                      color: Colors.white,
-                      elevation: 3,
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(14),
-                      ),
-                      onSelected: (v) => setState(() => _chip = v),
-                      itemBuilder: (_) => [
-                        for (final t in overflow)
-                          _fitem(t, t, counts[t] ?? 0, active == t),
-                      ],
-                      child: _fpill(
-                        inOverflow ? active : VSChat.t('more'),
-                        on: inOverflow,
-                        trailing: Icons.expand_more_rounded,
-                      ),
-                    ),
-                ],
+      child: SingleChildScrollView(
+        scrollDirection: Axis.horizontal,
+        child: Row(
+          children: [
+            for (final e in inline) ...[
+              InkWell(
+                key: ValueKey('vschat-pill-$e'),
+                borderRadius: BorderRadius.circular(20),
+                onTap: () => setState(() => _chip = e),
+                child: _fpill(
+                  e == 'all' ? VSChat.t('all') : e,
+                  on: active == e,
+                ),
               ),
-            ),
-          ),
-          if (total > 0) ...[
-            const SizedBox(width: 8),
-            InkWell(
-              key: const ValueKey('vschat-unread'),
-              borderRadius: BorderRadius.circular(20),
-              onTap: () => setState(() => _chip = active == 'unread' ? 'all' : 'unread'),
-              child: _unreadPill(total, on: active == 'unread'),
-            ),
+              const SizedBox(width: 6),
+            ],
+            if (overflow.isNotEmpty) ...[
+              PopupMenuButton<String>(
+                key: const ValueKey('vschat-channels'),
+                tooltip: VSChat.t('channels'),
+                position: PopupMenuPosition.under,
+                color: Colors.white,
+                elevation: 3,
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(14),
+                ),
+                onSelected: (v) => setState(() => _chip = v),
+                itemBuilder: (_) => [
+                  for (final t in overflow)
+                    _fitem(t, t, counts[t] ?? 0, active == t),
+                ],
+                child: _fpill(
+                  inOverflow ? active : VSChat.t('more'),
+                  on: inOverflow,
+                  trailing: Icons.expand_more_rounded,
+                ),
+              ),
+              const SizedBox(width: 6),
+            ],
+            // Unread is the last tab in the strip, not a control standing
+            // apart from it: it filters the same list the others do.
+            if (total > 0)
+              InkWell(
+                key: const ValueKey('vschat-unread'),
+                borderRadius: BorderRadius.circular(20),
+                onTap: () => setState(() => _chip = active == 'unread' ? 'all' : 'unread'),
+                child: _unreadPill(total, on: active == 'unread'),
+              ),
           ],
-        ],
+        ),
       ),
     );
   }
