@@ -1,3 +1,19 @@
+## 0.5.0
+
+* Conversation-list filter redesign (twin of the web widget `vschat.js`,
+  "Option A"): the horizontal pill strip is replaced by one **Channels**
+  dropdown (All channels + every channel present, each with its room count)
+  and, when anything is unread, a global **Unread · N** toggle keyed on the
+  inbox total — so the bar scales to any number of channels and a scoped
+  default never hides unread elsewhere.
+* `VSChatOptions.defaultChannel`: the filter the list opens on, resolved ONCE
+  per session, matched by topic code / `channel_type` (language-proof) or
+  display name; the user's later choice then persists. Same option, same name
+  as the web widget's `cfg.defaultChannel`. Apps leave it unset (all channels).
+* Typography labels in the appearance picker (System / Rounded / Serif / Mono)
+  are no longer transliterated into Khmer — they read cleaner left in Latin.
+* New strings: `channels`, `allChannels` (en + km).
+
 ## 0.4.0
 
 * Conversation list redesign (twin of the web widget `vschat.js`): one flat

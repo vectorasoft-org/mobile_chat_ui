@@ -601,11 +601,12 @@ class VSChatOptions {
     this.overlayContext,
     this.topicArtwork,
     this.topicDefaultIcon = Icons.forum_outlined,
-  }) : visitor = null,
-       theme = theme ?? ChatTheme.houExpress(),
-       language = language ?? (() => 'en'),
-       logger = logger ?? ConsoleLogger(),
-       storage = storage ?? MemoryStorageAdapter();
+    this.defaultChannel,
+  })  : visitor = null,
+        theme = theme ?? ChatTheme.houExpress(),
+        language = language ?? (() => 'en'),
+        logger = logger ?? ConsoleLogger(),
+        storage = storage ?? MemoryStorageAdapter();
 
   /// VISITOR mode: a public app with no backend of its own. Give it a
   /// persistent [storage] (SharedPreferencesAdapter): that is where the
@@ -628,20 +629,18 @@ class VSChatOptions {
     this.overlayContext,
     this.topicArtwork,
     this.topicDefaultIcon = Icons.forum_outlined,
-  }) : visitor = VSChatVisitor(
-         baseUrl: baseUrl.replaceAll(RegExp(r'/+$'), ''),
-         key: key,
-       ),
-       api = _visitorApi(baseUrl.replaceAll(RegExp(r'/+$'), '')),
-       authorization = null,
-       endpoints = const VSChatEndpoints(),
-       confirmStart = false,
-       canResolve = false,
-       confirm = null,
-       theme = theme ?? ChatTheme.houExpress(),
-       language = language ?? (() => 'en'),
-       logger = logger ?? ConsoleLogger(),
-       storage = storage ?? MemoryStorageAdapter();
+    this.defaultChannel,
+  })  : visitor = VSChatVisitor(baseUrl: baseUrl.replaceAll(RegExp(r'/+$'), ''), key: key),
+        api = _visitorApi(baseUrl.replaceAll(RegExp(r'/+$'), '')),
+        authorization = null,
+        endpoints = const VSChatEndpoints(),
+        confirmStart = false,
+        canResolve = false,
+        confirm = null,
+        theme = theme ?? ChatTheme.houExpress(),
+        language = language ?? (() => 'en'),
+        logger = logger ?? ConsoleLogger(),
+        storage = storage ?? MemoryStorageAdapter();
 
   static Future<Dio> Function() _visitorApi(String baseUrl) {
     final dio = Dio(
@@ -680,6 +679,16 @@ class VSChatOptions {
   /// showing a bare label. A chat/forum glyph by default; a host may point it
   /// at its own default.
   final IconData topicDefaultIcon;
+
+  /// The filter the conversation list opens on, resolved ONCE per session (the
+  /// user's later choice then persists). `null` or `'all'` opens on every
+  /// channel; `'unread'` opens on the unread view; anything else is matched
+  /// against the channels present — by topic CODE / `channel_type`
+  /// (language-proof) first, then by display name — and opens scoped to that
+  /// channel. An unknown value falls back to all channels, so a stale config
+  /// never hides the list. The web widget takes the same option under the same
+  /// name (`vschat.js`, `cfg.defaultChannel`) — one rule, both surfaces.
+  final String? defaultChannel;
 
   /// The role chip next to a sender's name in a room, and the colour per
   /// role. Shown when the member roster names a role;

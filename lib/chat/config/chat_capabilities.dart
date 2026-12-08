@@ -38,6 +38,13 @@ class ChatCapabilities {
   final bool bubbleStyle;
   final bool customFont;
 
+  /// Topic names the backend wants kept OUT of the inbox filter chips (by role
+  /// / plan). The conversations themselves are untouched — they still appear
+  /// under "All"; only the dedicated filter chip is hidden. Matched against a
+  /// room's stable topic code (preferred, language-proof) or its display name,
+  /// case-insensitively.
+  final List<String> hiddenTopics;
+
   // limits (0 = unlimited where noted)
   final int maxRespondents;
   final int historyDays;
@@ -65,6 +72,7 @@ class ChatCapabilities {
     this.customBackground = false,
     this.bubbleStyle = false,
     this.customFont = false,
+    this.hiddenTopics = const [],
     this.maxRespondents = 0,
     this.historyDays = 0,
     this.messageMaxLen = 0,
@@ -106,6 +114,11 @@ class ChatCapabilities {
       return v is num && v >= 0 ? v.toInt() : 0;
     }
 
+    // Accepted at the top level or under features; a non-list yields none.
+    List<String> strList(Object? v) => v is List
+        ? v.map((e) => e.toString().trim()).where((s) => s.isNotEmpty).toList()
+        : const <String>[];
+
     return ChatCapabilities(
       plan: json['plan']?.toString() ?? 'unknown',
       attachments: b('attachments'),
@@ -126,6 +139,7 @@ class ChatCapabilities {
       customBackground: b('custom_background'),
       bubbleStyle: b('bubble_style'),
       customFont: b('custom_font'),
+      hiddenTopics: strList(json['hidden_topics'] ?? f['hidden_topics']),
       maxRespondents: n('max_respondents'),
       historyDays: n('history_days'),
       messageMaxLen: n('message_max_len'),
@@ -162,5 +176,6 @@ class ChatCapabilities {
         editDelete, search, topics, membersTab, userCreatedChannels, typing,
         readReceipts, presence, customBackground, bubbleStyle, customFont,
       ].map((e) => e ? 1 : 0).join()}, '
+      '[${hiddenTopics.join(',')}], '
       '$maxRespondents/$historyDays/$messageMaxLen/$fileMaxMb/$ratePerMin)';
 }

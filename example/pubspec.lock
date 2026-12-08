@@ -832,14 +832,6 @@ packages:
       url: "https://pub.dev"
     source: hosted
     version: "7.0.2"
-  phosphor_flutter:
-    dependency: transitive
-    description:
-      name: phosphor_flutter
-      sha256: "8a14f238f28a0b54842c5a4dc20676598dd4811fcba284ed828bd5a262c11fde"
-      url: "https://pub.dev"
-    source: hosted
-    version: "2.1.0"
   photo_view:
     dependency: transitive
     description:
@@ -1283,7 +1275,14 @@ packages:
       path: ".."
       relative: true
     source: path
-    version: "0.3.0"
+    version: "0.4.0"
+  vs_chat_phosphor:
+    dependency: transitive
+    description:
+      path: "../packages/vs_chat_phosphor"
+      relative: true
+    source: path
+    version: "2.1.0"
   web:
     dependency: transitive
     description:

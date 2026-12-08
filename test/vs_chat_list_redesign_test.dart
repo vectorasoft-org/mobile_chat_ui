@@ -1,5 +1,6 @@
-// The conversation-list redesign (flat column + topic chips + last-activity
-// sort + host-policy archive/resolve + staff Done). Drives the real
+// The conversation-list redesign (flat column + Channels dropdown + Unread
+// toggle + last-activity sort + host-policy archive/resolve + staff Done).
+// Drives the real
 // VSChatWidget with a mocked host API (no socket: the token call returns a
 // non-OK, so VSChatInbox.start() bails before opening one), and sets the
 // inbox notifiers directly to exercise the live-driven paths.
@@ -58,15 +59,17 @@ List<String> _rowTitles(WidgetTester tester) => tester
     .map((a) => a.label)
     .toList();
 
-List<String> _chipLabels(WidgetTester tester) => tester
-    .widgetList<Text>(
-      find.descendant(
-        of: find.byKey(const ValueKey('vschat-chip')),
-        matching: find.byType(Text),
-      ),
-    )
-    .map((c) => c.data ?? '')
+/// The Channels menu item values, in order (the menu must be open).
+List<String> _menuValues(WidgetTester tester) => tester
+    .widgetList<PopupMenuItem<String>>(find.byType(PopupMenuItem<String>))
+    .map((i) => i.value ?? '')
     .toList();
+
+/// Open the Channels dropdown.
+Future<void> _openChannels(WidgetTester tester) async {
+  await tester.tap(find.byKey(const ValueKey('vschat-channels')));
+  await tester.pumpAndSettle();
+}
 
 void main() {
   late int now;
@@ -144,9 +147,8 @@ void main() {
     ];
     // Live socket state: pkgC & ordA unread; csRe got a message after it was resolved.
     VSChatInbox.counts.value = {'pkgC': 2, 'ordA': 1};
-    VSChatInbox.lastAt.value = {
-      'csRe': now - 3600000,
-    }; // 1h ago, after resolved_at
+    VSChatInbox.total.value = 3; // global unread -> the Unread toggle shows
+    VSChatInbox.lastAt.value = {'csRe': now - 3600000}; // 1h ago, after resolved_at
   });
 
   tearDown(VSChatInbox.stop);
@@ -177,46 +179,42 @@ void main() {
     expect(titles.last, 'Customer Service'); // csA, 100d idle
   });
 
-  testWidgets('chips are ordered All, then topics by sort_order, then Unread', (
-    tester,
-  ) async {
+  testWidgets('Channels menu lists All channels, then channels by sort_order', (tester) async {
     _init(rooms, canResolve: false);
     await _pump(tester);
-    expect(_chipLabels(tester), [
-      'All',
-      'Package',
-      'Order',
-      'Customer Service',
-      'Unread',
-    ]);
+    await _openChannels(tester);
+    expect(_menuValues(tester), ['all', 'Package', 'Order', 'Customer Service']);
   });
 
-  testWidgets('Unread chip filters to unread rooms only', (tester) async {
+  testWidgets('Unread toggle filters to unread rooms only', (tester) async {
     _init(rooms, canResolve: false);
     await _pump(tester);
-    await tester.tap(
-      find.descendant(
-        of: find.byKey(const ValueKey('vschat-chip')),
-        matching: find.text('Unread'),
-      ),
-    );
+    await tester.tap(find.byKey(const ValueKey('vschat-unread')));
     await tester.pumpAndSettle();
     final titles = _rowTitles(tester)..sort();
     expect(titles, ['ORD-A', 'PKG-C']);
   });
 
-  testWidgets('a topic chip filters to that topic', (tester) async {
+  testWidgets('picking a channel filters to it', (tester) async {
     _init(rooms, canResolve: false);
     await _pump(tester);
-    await tester.tap(
-      find.descendant(
-        of: find.byKey(const ValueKey('vschat-chip')),
-        matching: find.text('Package'),
-      ),
-    );
+    await _openChannels(tester);
+    // Scope to the menu item: the rows also carry a "Package" topic tag.
+    await tester.tap(find.descendant(
+        of: find.byType(PopupMenuItem<String>), matching: find.text('Package')));
     await tester.pumpAndSettle();
     final titles = _rowTitles(tester)..sort();
     expect(titles, ['PKG-A', 'PKG-C']); // pkgB archived
+  });
+
+  testWidgets('defaultChannel opens the list scoped to that channel', (tester) async {
+    final dio = _mockApi(rooms);
+    VSChat.init(VSChatOptions(api: () async => dio, defaultChannel: 'Customer Service'));
+    await _pump(tester);
+    // Opens on Customer Service: only the two visible CS rows, no Package/Order.
+    final titles = _rowTitles(tester);
+    expect(titles.every((t) => t == 'Customer Service'), isTrue);
+    expect(titles.length, 2);
   });
 
   testWidgets('no Done action when canResolve is false', (tester) async {

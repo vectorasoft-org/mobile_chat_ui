@@ -106,8 +106,10 @@ const Map<String, Map<String, String>> chatStrings = {
     'showMore': 'Show {n} more',
     'showLess': 'Show less',
     'noMatches': 'No chats match',
-    // Conversation list: the topic filter chips + the staff "done" action.
+    // Conversation list: the channel filter + the staff "done" action.
     'all': 'All',
+    'channels': 'Channels',
+    'allChannels': 'All channels',
     'unread': 'Unread',
     'markDone': 'Mark done',
     'markedDone': 'Marked done',
@@ -189,10 +191,12 @@ const Map<String, Map<String, String>> chatStrings = {
     'bgImage': 'រូបភាព',
     'bubbleClassic': 'ធម្មតា',
     'bubbleFloating': 'អណ្ដែត',
-    'fontSystem': 'លំនាំដើម',
-    'fontRounded': 'មូល',
-    'fontSerif': 'សេរីហ្វ',
-    'fontMono': 'ម៉ូណូ',
+    // Typography names: left in Latin on purpose — "Serif"/"Mono" transliterate
+    // into Khmer as odd-looking phonetics, and the row reads cleaner as one set.
+    'fontSystem': 'Default',
+    'fontRounded': 'Rounded',
+    'fontSerif': 'Serif',
+    'fontMono': 'Mono',
     'clearCacheMenuTitle': 'លុបcache និងឯកសារដែលបានទាញយក',
     'clearCacheDialogTitle': 'លុបcache និងឯកសារដែលបានទាញយក',
     'clearCacheDialogContent': 'ការលុបឯកសារដែលបានរក្សាទុកនេះមិនអាចត្រឡប់វិញបានទេ!',

@@ -67,9 +67,11 @@ class _VSChatWidgetState extends State<VSChatWidget> {
   late Future<List<Map<String, dynamic>>> _rooms = VSChat.conversations();
   String _query = '';
 
-  /// The active topic filter: a topic name, 'all', or 'unread'. Chips are
-  /// ordered All first, then the topics by sort_order, then Unread.
+  /// The active channel filter: a topic display name, 'all', or 'unread'.
+  /// Resolved ONCE per session from [VSChatOptions.defaultChannel] on the first
+  /// paint with data ([_chipInit]); the user's later choice then persists.
   String _chip = 'all';
+  bool _chipInit = false;
 
   Color get _primary => VSChat.options.theme.primaryColor;
 
@@ -158,25 +160,26 @@ class _VSChatWidgetState extends State<VSChatWidget> {
   }
 
   Widget _conversations() => RefreshIndicator(
-    color: _primary,
-    onRefresh: _reload,
-    child: FutureBuilder<List<Map<String, dynamic>>>(
-      future: _rooms,
-      builder: (context, snap) {
-        if (snap.connectionState != ConnectionState.done) {
-          return const Center(child: CircularProgressIndicator());
-        }
-        final all = snap.data ?? const <Map<String, dynamic>>[];
-        // Re-sort and re-filter live as the inbox socket moves counts and
-        // last-activity times: a new message floats its room to the top and
-        // un-archives it without a reopen.
-        return AnimatedBuilder(
-          animation: Listenable.merge([VSChatInbox.counts, VSChatInbox.lastAt]),
-          builder: (context, _) => _list(all),
-        );
-      },
-    ),
-  );
+        color: _primary,
+        onRefresh: _reload,
+        child: FutureBuilder<List<Map<String, dynamic>>>(
+          future: _rooms,
+          builder: (context, snap) {
+            if (snap.connectionState != ConnectionState.done) {
+              return const Center(child: CircularProgressIndicator());
+            }
+            final all = snap.data ?? const <Map<String, dynamic>>[];
+            // Re-sort and re-filter live as the inbox socket moves counts and
+            // last-activity times: a new message floats its room to the top and
+            // un-archives it without a reopen.
+            return AnimatedBuilder(
+              animation: Listenable.merge(
+                  [VSChatInbox.counts, VSChatInbox.lastAt, VSChatInbox.total]),
+              builder: (context, _) => _list(all),
+            );
+          },
+        ),
+      );
 
   Widget _list(List<Map<String, dynamic>> all) {
     final q = _query.toLowerCase();
@@ -195,8 +198,14 @@ class _VSChatWidgetState extends State<VSChatWidget> {
     }
     // The visible universe: everything host policy has not archived/resolved.
     final base = all.where((r) => !_roomHidden(r)).toList();
-    // Chips come from the topics actually present; the active chip falls back
-    // to All when its topic has no visible rooms left.
+    // The opening filter is the host's default, resolved once against the
+    // channels actually present (see [VSChatOptions.defaultChannel]).
+    if (!_chipInit) {
+      _chip = _resolveDefault(base);
+      _chipInit = true;
+    }
+    // Channels come from the topics actually present; the active filter falls
+    // back to All when its channel has no visible rooms left.
     final topics = _topicOrder(base);
     final active =
         (_chip != 'all' && _chip != 'unread' && !topics.contains(_chip))
@@ -224,9 +233,8 @@ class _VSChatWidgetState extends State<VSChatWidget> {
             color: _primary,
           ),
         if (topics.length >= 2 && ChatCapabilities.current.value.topics)
-          _chips(topics, active),
-        if (rows.isEmpty && all.isNotEmpty)
-          _filteredEmpty(VSChat.t('noConversations')),
+          _filterBar(topics, active, base),
+        if (rows.isEmpty && all.isNotEmpty) _filteredEmpty(VSChat.t('noConversations')),
         for (final r in rows) _roomTile(r),
       ],
     );
@@ -242,9 +250,23 @@ class _VSChatWidgetState extends State<VSChatWidget> {
   /// Topic names present in [base], ordered by the topic's sort_order then name.
   List<String> _topicOrder(List<Map<String, dynamic>> base) {
     final sort = <String, int>{};
+    // Topic names the backend keeps out of the filter chips (by role/plan).
+    // The rooms stay in `base`, so those conversations still show under "All" —
+    // only the dedicated chip is suppressed.
+    final hidden = ChatCapabilities.current.value.hiddenTopics
+        .map((t) => t.toLowerCase().trim())
+        .toSet();
+    bool isHidden(Map<String, dynamic> r, String name) {
+      // Match the stable topic CODE first (language-proof), then the display
+      // name as a fallback — so the backend can hide by either.
+      final code = (r['topic_code'] ?? r['channel_type'] ?? '').toString().toLowerCase().trim();
+      return (code.isNotEmpty && hidden.contains(code)) ||
+          hidden.contains(name.toLowerCase().trim());
+    }
+
     for (final r in base) {
       final nm = _topicOf(r);
-      if (nm.isNotEmpty) {
+      if (nm.isNotEmpty && !isHidden(r, nm)) {
         sort.putIfAbsent(nm, () => (r['topic_sort'] as num?)?.toInt() ?? 9999);
       }
     }
@@ -254,118 +276,141 @@ class _VSChatWidgetState extends State<VSChatWidget> {
     });
   }
 
-  Widget _chips(List<String> topics, String active) {
-    final ids = <MapEntry<String, String>>[
-      MapEntry('all', VSChat.t('all')),
-      for (final t in topics) MapEntry(t, t),
-      MapEntry('unread', VSChat.t('unread')),
-    ];
-    final hsl = HSLColor.fromColor(_primary);
-    final deep = hsl
-        .withLightness((hsl.lightness - 0.09).clamp(0.0, 1.0))
-        .toColor();
-    final glow = hsl
-        .withLightness((hsl.lightness + 0.07).clamp(0.0, 1.0))
-        .toColor();
-    return SingleChildScrollView(
-      scrollDirection: Axis.horizontal,
-      physics: const BouncingScrollPhysics(),
-      padding: const EdgeInsets.fromLTRB(12, 10, 12, 12),
+  /// The filter bar: one "Channels" dropdown (All channels + every channel
+  /// present, each with its room count) and, when anything is unread, a global
+  /// "Unread · N" toggle. Replaces the old horizontal pill strip, so the bar
+  /// scales to any number of channels without crowding the width.
+  Widget _filterBar(List<String> topics, String active, List<Map<String, dynamic>> base) {
+    final counts = _roomCounts(base);
+    final total = VSChatInbox.total.value;
+    final scoped = active != 'all' && active != 'unread';
+    // The button names the active channel when one is picked, else "Channels".
+    final channelsLabel = scoped ? active : VSChat.t('channels');
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(12, 10, 12, 8),
       child: Row(
         children: [
-          for (final e in ids)
-            Padding(
-              padding: const EdgeInsets.only(right: 8),
-              child: _pill(
-                key: const ValueKey('vschat-chip'),
-                label: e.value,
-                selected: active == e.key,
-                deep: deep,
-                glow: glow,
-                onTap: () => setState(
-                  () => _chip = (active == e.key && e.key != 'all')
-                      ? 'all'
-                      : e.key,
-                ),
-              ),
+          PopupMenuButton<String>(
+            key: const ValueKey('vschat-channels'),
+            tooltip: VSChat.t('channels'),
+            position: PopupMenuPosition.under,
+            color: Colors.white,
+            elevation: 3,
+            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+            onSelected: (v) => setState(() => _chip = v),
+            itemBuilder: (_) => [
+              _fitem('all', VSChat.t('allChannels'), base.length, active == 'all'),
+              const PopupMenuDivider(),
+              for (final t in topics) _fitem(t, t, counts[t] ?? 0, active == t),
+            ],
+            child: _fpill(channelsLabel, on: scoped, trailing: Icons.expand_more_rounded),
+          ),
+          if (total > 0) ...[
+            const SizedBox(width: 8),
+            InkWell(
+              key: const ValueKey('vschat-unread'),
+              borderRadius: BorderRadius.circular(20),
+              onTap: () => setState(() => _chip = active == 'unread' ? 'all' : 'unread'),
+              child: _fpill('${VSChat.t('unread')} · $total', on: active == 'unread'),
             ),
+          ],
         ],
       ),
     );
   }
 
-  /// One filter pill. Selected: a soft top-to-bottom gradient of the brand
-  /// colour with a tinted glow beneath and a hairline highlight; idle: light
-  /// gray (stands apart from the white strip) with a faint border and a barely-there lift. The state change animates.
-  Widget _pill({
-    required Key key,
-    required String label,
-    required bool selected,
-    required Color deep,
-    required Color glow,
-    required VoidCallback onTap,
-  }) {
-    // A plain Container, NOT AnimatedContainer: the implicit decoration tween
-    // is the only thing that lerps two ShapeDecorations, and a mid-tween frame
-    // that carries both color AND gradient trips ShapeDecoration's assert — the
-    // red-error flicker on every tap. Rebuilding the decoration fresh each
-    // frame has no tween and so can never construct an invalid one. The fill
-    // change is instant; the text still animates (AnimatedDefaultTextStyle is
-    // lerp-safe). Still gradient-only, defensively.
-    return Container(
-      key: key,
-      decoration: ShapeDecoration(
-        gradient: selected
-            ? LinearGradient(
-                begin: Alignment.topCenter,
-                end: Alignment.bottomCenter,
-                colors: [glow, deep],
-              )
-            : const LinearGradient(
-                begin: Alignment.topCenter,
-                end: Alignment.bottomCenter,
-                colors: [Color(0xFFECEEF1), Color(0xFFE2E5E9)],
-              ),
-        shape: StadiumBorder(
-          side: BorderSide(
-            color: selected
-                ? Colors.white.withValues(alpha: 0.28)
-                : Colors.black.withValues(alpha: 0.12),
-            width: selected ? 1 : 0.8,
+  /// One filter button: idle is a light-gray pill with a faint border; `on`
+  /// tints it with the brand colour. A lighter twin of the old chip, sized for
+  /// a single standing control rather than a scrolling strip.
+  Widget _fpill(String label, {required bool on, IconData? trailing}) => Container(
+        decoration: BoxDecoration(
+          color: on ? _primary.withValues(alpha: 0.12) : const Color(0xFFEEF0F2),
+          borderRadius: BorderRadius.circular(20),
+          border: Border.all(
+            color: on ? _primary.withValues(alpha: 0.5) : Colors.black.withValues(alpha: 0.10),
+            width: on ? 1 : 0.8,
           ),
         ),
-        shadows: [
-          BoxShadow(
-            color: selected
-                ? _primary.withValues(alpha: 0.38)
-                : Colors.black.withValues(alpha: 0.05),
-            blurRadius: selected ? 12 : 4,
-            offset: Offset(0, selected ? 4 : 1),
-          ),
-        ],
-      ),
-      child: Material(
-        type: MaterialType.transparency,
-        child: InkWell(
-          customBorder: const StadiumBorder(),
-          onTap: onTap,
-          child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 8),
-            child: AnimatedDefaultTextStyle(
-              duration: const Duration(milliseconds: 220),
+        padding: EdgeInsets.fromLTRB(14, 7, trailing != null ? 8 : 14, 7),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Text(
+              label,
               style: TextStyle(
-                fontSize: 14.5,
-                height: 1.25,
-                letterSpacing: selected ? 0.2 : 0,
-                fontWeight: FontWeight.normal,
-                color: selected ? Colors.white : const Color(0xFF14171C),
+                fontSize: 13.5,
+                fontWeight: on ? FontWeight.w700 : FontWeight.w600,
+                color: on ? _primary : const Color(0xFF14171C),
               ),
-              child: Text(label),
             ),
-          ),
+            if (trailing != null) ...[
+              const SizedBox(width: 2),
+              Icon(trailing, size: 18, color: on ? _primary : const Color(0xFF6B7280)),
+            ],
+          ],
         ),
-      ),
-    );
+      );
+
+  /// One row in the Channels menu: a check when active, the channel name, and
+  /// its room count on the right.
+  PopupMenuItem<String> _fitem(String value, String label, int count, bool sel) =>
+      PopupMenuItem<String>(
+        value: value,
+        height: 44,
+        child: Row(
+          children: [
+            Icon(Icons.check_rounded, size: 18, color: sel ? _primary : Colors.transparent),
+            const SizedBox(width: 10),
+            Expanded(
+              child: Text(
+                label,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(
+                  fontSize: 14.5,
+                  fontWeight: sel ? FontWeight.w700 : FontWeight.w500,
+                  color: sel ? _primary : const Color(0xFF14171C),
+                ),
+              ),
+            ),
+            if (count > 0)
+              Padding(
+                padding: const EdgeInsets.only(left: 10),
+                child: Text('$count',
+                    style: const TextStyle(fontSize: 12.5, color: Color(0xFF6B7280))),
+              ),
+          ],
+        ),
+      );
+
+  /// Rooms per channel display name, for the counts in the Channels menu.
+  Map<String, int> _roomCounts(List<Map<String, dynamic>> base) {
+    final m = <String, int>{};
+    for (final r in base) {
+      final nm = _topicOf(r);
+      if (nm.isNotEmpty) m[nm] = (m[nm] ?? 0) + 1;
+    }
+    return m;
+  }
+
+  /// The opening filter, resolved once per session from
+  /// [VSChatOptions.defaultChannel]. null/'all'/'unread' are taken as-is;
+  /// anything else is matched against the channels present — by topic CODE /
+  /// channel_type (language-proof) first, then by display name — and resolves
+  /// to that channel's display name (the key the filter uses). An unknown value
+  /// falls back to 'all', so a stale config never hides the list.
+  String _resolveDefault(List<Map<String, dynamic>> base) {
+    final want = (VSChat.options.defaultChannel ?? '').toLowerCase().trim();
+    if (want.isEmpty || want == 'all') return 'all';
+    if (want == 'unread') return 'unread';
+    for (final r in base) {
+      final code = (r['topic_code'] ?? r['channel_type'] ?? '').toString().toLowerCase().trim();
+      final name = _topicOf(r);
+      if ((code.isNotEmpty && code == want) || name.toLowerCase().trim() == want) {
+        return name;
+      }
+    }
+    return 'all';
   }
 
   Widget _search() => Padding(
