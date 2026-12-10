@@ -392,6 +392,10 @@ class _VSChatWidgetState extends State<VSChatWidget> {
 
   /// One filter tab: idle is a light-gray pill with a faint border; `on` tints
   /// it with the brand colour. Compact, because several stand side by side.
+  ///
+  /// CLIENT REQUIREMENT: no bold anywhere in the channel strip or the channel
+  /// list - weights are pinned to [FontWeight.normal] on purpose. Selection is
+  /// carried by tint, border and colour only. Do not reintroduce w500+ here.
   Widget _fpill(String label,
           {required bool on, IconData? trailing, bool expand = false}) =>
       Container(
@@ -423,7 +427,7 @@ class _VSChatWidgetState extends State<VSChatWidget> {
                   maxLines: 1,
                   style: TextStyle(
                     fontSize: 14,
-                    fontWeight: on ? FontWeight.w700 : FontWeight.w600,
+                    fontWeight: FontWeight.normal,
                     color: on ? _primary : const Color(0xFF14171C),
                   ),
                 ),
@@ -524,6 +528,9 @@ class _VSChatWidgetState extends State<VSChatWidget> {
   /// a tinted disc, its name, and a count badge. The active channel's whole row
   /// is washed with the brand tint and capped with a check, so the current
   /// filter is unmistakable even inside the overflow panel.
+  ///
+  /// CLIENT REQUIREMENT: the label is [FontWeight.normal], like the tabs (see
+  /// [_fpill]). Selection is marked by tint, colour and the check only.
   PopupMenuItem<String> _fitem(
     String value,
     String label,
@@ -557,7 +564,7 @@ class _VSChatWidgetState extends State<VSChatWidget> {
                   overflow: TextOverflow.ellipsis,
                   style: TextStyle(
                     fontSize: 15,
-                    fontWeight: sel ? FontWeight.w700 : FontWeight.w600,
+                    fontWeight: FontWeight.normal,
                     color: sel ? _primary : const Color(0xFF14171C),
                   ),
                 ),
@@ -849,13 +856,15 @@ class _VSChatWidgetState extends State<VSChatWidget> {
                     Row(
                       children: [
                         Flexible(
+                          // Client requirement: the room title and its channel
+                          // tag stay un-bolded - no weight-based emphasis here.
                           child: Text(
                             name,
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
                             style: const TextStyle(
                               fontSize: 16.5,
-                              fontWeight: FontWeight.w600,
+                              fontWeight: FontWeight.normal,
                               color: Color(0xFF14171C),
                             ),
                           ),
@@ -875,7 +884,7 @@ class _VSChatWidgetState extends State<VSChatWidget> {
                               topic,
                               style: const TextStyle(
                                 fontSize: 12,
-                                fontWeight: FontWeight.w600,
+                                fontWeight: FontWeight.normal,
                                 color: Colors.black87,
                               ),
                             ),
