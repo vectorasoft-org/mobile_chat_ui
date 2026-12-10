@@ -494,9 +494,11 @@ class _VSChatWidgetState extends State<VSChatWidget> {
           const SizedBox(width: 6),
           Text(
             '${VSChat.t('unread')} · $shown',
+            // CLIENT REQUIREMENT: no bold on the inbox — the unread chip label
+            // is [FontWeight.normal] like the tabs; emphasis is colour/tint only.
             style: TextStyle(
               fontSize: 14,
-              fontWeight: FontWeight.w700,
+              fontWeight: FontWeight.normal,
               color: on ? _primary : Colors.white,
             ),
           ),
@@ -515,9 +517,11 @@ class _VSChatWidgetState extends State<VSChatWidget> {
         padding: const EdgeInsets.fromLTRB(20, 8, 20, 2),
         child: Text(
           VSChat.t('channels'),
+          // CLIENT REQUIREMENT: no bold — the Channels caption is normal weight;
+          // letter-spacing + muted colour carry the "section label" read.
           style: const TextStyle(
             fontSize: 11.5,
-            fontWeight: FontWeight.w700,
+            fontWeight: FontWeight.normal,
             letterSpacing: 0.4,
             color: Color(0xFF98A2B3),
           ),
@@ -594,7 +598,7 @@ class _VSChatWidgetState extends State<VSChatWidget> {
           '$count',
           style: TextStyle(
             fontSize: 12.5,
-            fontWeight: FontWeight.w700,
+            fontWeight: FontWeight.normal,
             color: sel ? Colors.white : _primary,
           ),
         ),
@@ -932,7 +936,7 @@ class _VSChatWidgetState extends State<VSChatWidget> {
                         style: const TextStyle(
                           color: Colors.white,
                           fontSize: 12,
-                          fontWeight: FontWeight.w700,
+                          fontWeight: FontWeight.normal,
                         ),
                       ),
                     )
@@ -1376,7 +1380,7 @@ class VSChatAvatar extends StatelessWidget {
         initials.isEmpty ? '#' : initials,
         style: TextStyle(
           color: color,
-          fontWeight: FontWeight.w700,
+          fontWeight: FontWeight.normal,
           fontSize: size * 0.36,
         ),
       ),
