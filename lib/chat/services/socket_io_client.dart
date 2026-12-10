@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/foundation.dart';
 import '../config/chat_capabilities.dart';
 import 'package:vs_chat_flutter/chat/config/chat_config.dart';
@@ -10,6 +12,25 @@ class StreamChatSocketIoClient {
   IO.Socket? _socket;
   String? _firstToken;
   String? _joinedChannel;
+
+  /* replay-history carries NO channel id: the server answers for the channel
+     this socket has JOINED, and refuses with channel.id.undefined until then.
+     The room's message list is built by a child widget whose initState runs
+     before the parent has finished initialize() and reached joinChannel, so a
+     cold open fetched first and surfaced that refusal as "Failed to fetch
+     messages" - with the real reason hidden, since a genuine refusal says
+     channel.exists.not or channel.members.mismatch. It only ever worked when
+     a socket from earlier navigation was already joined. The first fetch now
+     waits for the join instead of racing it. */
+  final Completer<void> _firstJoin = Completer<void>();
+
+  Future<void> _awaitFirstJoin() {
+    if (_joinedChannel != null) return Future<void>.value();
+    return _firstJoin.future.timeout(
+      const Duration(seconds: 10),
+      onTimeout: () => throw Exception('Channel was not joined in time'),
+    );
+  }
 
   /// SEEN TICKS: the latest moment any OTHER member read the joined room.
   /// The engine says so on join (`channel-reads`) and live (`read-receipt`);
@@ -154,6 +175,7 @@ class StreamChatSocketIoClient {
       );
     } else {
       _joinedChannel = channelId;
+      if (!_firstJoin.isCompleted) _firstJoin.complete();
       config.logger.d("Connected to channel `$channelId`");
       // An engine without seen ticks never answers: the ticks stay single.
       _socket!.emitWithAck('channel-reads', [], ack: (dynamic res) {
@@ -172,6 +194,8 @@ class StreamChatSocketIoClient {
     if (_socket == null) {
       throw Exception("socketClient is not initialized");
     }
+    // The server reads the JOINED channel, not an id in this payload.
+    await _awaitFirstJoin();
     /* Paging BACKWARDS (id_lt / id_lte) must ask for newest-first: the engine
        orders, then limits, so the default asc + limit returned the OLDEST
        page of the whole room - lazy loading jumped to the start and stopped.
