@@ -60,9 +60,12 @@ List<String> _rowTitles(WidgetTester tester) => tester
     .toList();
 
 /// The Channels menu item values, in order (the menu must be open).
+// The selectable channel values in the dropdown. The "Channels" section
+// header is a disabled PopupMenuItem with no value, so skip the valueless ones.
 List<String> _menuValues(WidgetTester tester) => tester
     .widgetList<PopupMenuItem<String>>(find.byType(PopupMenuItem<String>))
-    .map((i) => i.value ?? '')
+    .where((i) => i.value != null)
+    .map((i) => i.value!)
     .toList();
 
 /// Open the overflow ("More") dropdown that holds the channels past the
