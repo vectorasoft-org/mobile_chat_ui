@@ -336,7 +336,7 @@ class _VSChatWidgetState extends State<VSChatWidget> {
             for (final e in inline)
               tab(InkWell(
                 key: ValueKey('vschat-pill-$e'),
-                borderRadius: BorderRadius.circular(20),
+                borderRadius: BorderRadius.circular(18),
                 onTap: () => setState(() => _chip = e),
                 child: _fpill(
                   e == 'all' ? VSChat.t('all') : e,
@@ -367,7 +367,7 @@ class _VSChatWidgetState extends State<VSChatWidget> {
                 child: _fpill(
                   inOverflow ? active : VSChat.t('more'),
                   on: inOverflow,
-                  trailing: Icons.expand_more_rounded,
+                  trailing: Icons.keyboard_arrow_down_rounded,
                   expand: stretch,
                 ),
               )),
@@ -400,11 +400,11 @@ class _VSChatWidgetState extends State<VSChatWidget> {
           {required bool on, IconData? trailing, bool expand = false}) =>
       Container(
         width: expand ? double.infinity : null,
-        height: 40,
+        height: 36,
         alignment: Alignment.center,
         decoration: BoxDecoration(
           color: on ? _primary.withValues(alpha: 0.12) : const Color(0xFFEEF0F2),
-          borderRadius: BorderRadius.circular(20),
+          borderRadius: BorderRadius.circular(18),
           border: Border.all(
             color: on
                 ? _primary.withValues(alpha: 0.5)
@@ -412,7 +412,7 @@ class _VSChatWidgetState extends State<VSChatWidget> {
             width: on ? 1 : 0.8,
           ),
         ),
-        padding: EdgeInsets.fromLTRB(14, 0, trailing != null ? 8 : 14, 0),
+        padding: EdgeInsets.fromLTRB(14, 0, trailing != null ? 9 : 14, 0),
         child: Row(
           mainAxisSize: expand ? MainAxisSize.max : MainAxisSize.min,
           mainAxisAlignment: MainAxisAlignment.center,
@@ -434,8 +434,8 @@ class _VSChatWidgetState extends State<VSChatWidget> {
               ),
             ),
             if (trailing != null) ...[
-              const SizedBox(width: 2),
-              Icon(trailing, size: 18, color: on ? _primary : const Color(0xFF6B7280)),
+              const SizedBox(width: 1),
+              Icon(trailing, size: 16, color: on ? _primary : const Color(0xFF6B7280)),
             ],
           ],
         ),
@@ -465,12 +465,12 @@ class _VSChatWidgetState extends State<VSChatWidget> {
       ],
     );
     return Container(
-      height: 40,
+      height: 36,
       alignment: Alignment.center,
       decoration: BoxDecoration(
         gradient: on ? null : gradient,
         color: on ? Colors.white : null,
-        borderRadius: BorderRadius.circular(20),
+        borderRadius: BorderRadius.circular(18),
         border: on ? Border.all(color: _primary, width: 1.4) : null,
         boxShadow: on
             ? null
@@ -669,7 +669,7 @@ class _VSChatWidgetState extends State<VSChatWidget> {
             const SizedBox(width: 8),
             InkWell(
               key: const ValueKey('vschat-unread'),
-              borderRadius: BorderRadius.circular(20),
+              borderRadius: BorderRadius.circular(18),
               onTap: () => setState(() {
                 // Switching to the unread view clears any search, so the chip
                 // actually takes effect (search overrides the chips).
@@ -686,7 +686,7 @@ class _VSChatWidgetState extends State<VSChatWidget> {
   }
 
   Widget _searchField() => SizedBox(
-    height: 40,
+    height: 36,
     child: TextField(
       controller: _searchCtl,
       onChanged: (v) => setState(() => _query = v.trim()),
@@ -708,15 +708,15 @@ class _VSChatWidgetState extends State<VSChatWidget> {
         // A clear hairline border (not borderless) so the field reads as an
         // outlined control, lined up in style with the outline Unread button.
         border: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(20),
+          borderRadius: BorderRadius.circular(18),
           borderSide: const BorderSide(color: Color(0xFFBFC7D0), width: 1.2),
         ),
         enabledBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(20),
+          borderRadius: BorderRadius.circular(18),
           borderSide: const BorderSide(color: Color(0xFFBFC7D0), width: 1.2),
         ),
         focusedBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(20),
+          borderRadius: BorderRadius.circular(18),
           borderSide: BorderSide(color: _primary, width: 1.4),
         ),
       ),
