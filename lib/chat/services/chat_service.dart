@@ -3,6 +3,7 @@ import 'dart:typed_data';
 import 'package:flutter/foundation.dart';
 import 'package:image_picker/image_picker.dart';
 import '../models.dart';
+import '../context_card.dart';
 import '../config/chat_theme.dart';
 import '../config/chat_service_listener.dart';
 
@@ -165,4 +166,23 @@ abstract class ChatService {
   Future<String?> getChannelName({
     required String channelId,
   });
+
+  /// The room as the engine describes it: its name, and the context card the
+  /// host pushed for it. One round trip for both - the room needs them
+  /// together, before its first frame.
+  ///
+  /// The default answers with the name alone, so a service that knows nothing
+  /// about cards stays valid; [RealChatService] overrides it.
+  Future<ChatChannelDetails> getChannelDetails({
+    required String channelId,
+  }) async => ChatChannelDetails(name: await getChannelName(channelId: channelId));
+}
+
+/// What `channel-details` says about a room. Either field may be null: a room
+/// with no name, or - until the host pushes one - no card.
+class ChatChannelDetails {
+  const ChatChannelDetails({this.name, this.card});
+
+  final String? name;
+  final ChatContextCard? card;
 }

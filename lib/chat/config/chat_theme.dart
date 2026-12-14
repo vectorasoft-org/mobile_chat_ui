@@ -147,8 +147,8 @@ class ChatTheme {
     this.videoSliderColor = const Color(0xFF0084FF),
   });
 
-  /// Factory constructor for houExpress default theme (red)
   /// A whole theme from one brand colour - every accent follows [primary].
+  /// This is how a host dresses the package in its own brand.
   factory ChatTheme.brand(Color primary) {
     const lightGrey = Color(0xFFF0F0F0);
     return ChatTheme(
@@ -177,7 +177,17 @@ class ChatTheme {
     );
   }
 
-  factory ChatTheme.houExpress() => ChatTheme.brand(const Color(0xFFEC1D27));
+  /// The package's own default: brand-neutral slate. It belongs to nobody, so
+  /// a host that declares no theme ships no one else's colours.
+  factory ChatTheme.neutral() => ChatTheme.brand(const Color(0xFF475569));
+
+  /// The red accent of the in-room theme picker. A plain colour choice; it
+  /// names no business.
+  factory ChatTheme.red() => ChatTheme.brand(const Color(0xFFEC1D27));
+
+  /// Hou Express's brand red. Kept so that host can ask for it by name - it
+  /// is no longer what the package falls back to.
+  factory ChatTheme.houExpress() => ChatTheme.red();
 
   /// Factory constructor for a blue theme
   factory ChatTheme.blue() {

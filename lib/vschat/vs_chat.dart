@@ -11,7 +11,9 @@ import '../chat/config/chat_logger.dart';
 import '../chat/config/chat_offline.dart';
 import '../chat/config/chat_sender_roles.dart';
 import '../chat/config/chat_service_listener.dart';
+import '../chat/config/chat_format.dart';
 import '../chat/config/chat_theme.dart';
+import '../chat/context_card.dart';
 import '../chat/models.dart';
 import '../chat/offline/offline_store.dart';
 import '../chat/services/chat_localizations.dart';
@@ -215,6 +217,18 @@ class VSChat {
       attachmentsEnabled: o.visitor == null,
       offline: o.offline,
       senderRoles: o.senderRoles,
+      // What the room is about, when the host sent it with the session. The
+      // engine's own stored copy replaces it as soon as channel-details
+      // answers; this is what shows in the meantime.
+      contextCard: ChatContextCard.tryParse(
+        session['context_card'],
+        channelMode: session['card_mode'] == null
+            ? null
+            : ChatContextCard.parseMode(session['card_mode']),
+      ),
+      format: o.format,
+      onCardDeeplink: o.onDeeplink,
+      cardIcon: o.cardIcon,
       theme: o.theme,
       logger: o.logger,
       storage: o.storage,
@@ -602,8 +616,11 @@ class VSChatOptions {
     this.topicArtwork,
     this.topicDefaultIcon = Icons.forum_outlined,
     this.defaultChannel,
+    this.format = const ChatFormat(),
+    this.onDeeplink,
+    this.cardIcon,
   })  : visitor = null,
-        theme = theme ?? ChatTheme.houExpress(),
+        theme = theme ?? ChatTheme.neutral(),
         language = language ?? (() => 'en'),
         logger = logger ?? ConsoleLogger(),
         storage = storage ?? MemoryStorageAdapter();
@@ -630,6 +647,9 @@ class VSChatOptions {
     this.topicArtwork,
     this.topicDefaultIcon = Icons.forum_outlined,
     this.defaultChannel,
+    this.format = const ChatFormat(),
+    this.onDeeplink,
+    this.cardIcon,
   })  : visitor = VSChatVisitor(baseUrl: baseUrl.replaceAll(RegExp(r'/+$'), ''), key: key),
         api = _visitorApi(baseUrl.replaceAll(RegExp(r'/+$'), '')),
         authorization = null,
@@ -637,7 +657,7 @@ class VSChatOptions {
         confirmStart = false,
         canResolve = false,
         confirm = null,
-        theme = theme ?? ChatTheme.houExpress(),
+        theme = theme ?? ChatTheme.neutral(),
         language = language ?? (() => 'en'),
         logger = logger ?? ConsoleLogger(),
         storage = storage ?? MemoryStorageAdapter();
@@ -666,7 +686,26 @@ class VSChatOptions {
   final String? Function()? authorization;
 
   final VSChatEndpoints endpoints;
+
+  /// The look of the room. The package's default is brand-neutral slate: a
+  /// host passes its own brand in (`ChatTheme.brand(myRed)`), and nothing in
+  /// here carries anyone's colours but theirs.
   final ChatTheme theme;
+
+  /// How a context card's `money` and `date` values are turned into text.
+  /// The defaults are plain and language-proof; a host whose amounts or dates
+  /// must read its own way passes its own functions in. See [ChatFormat].
+  final ChatFormat format;
+
+  /// Opens a context card's `deeplink` - the live record behind the card, in
+  /// the HOST's own URL space (`dms://package/718421`). The package never
+  /// interprets it; without this handler the card shows no way through.
+  final Future<void> Function(String deeplink)? onDeeplink;
+
+  /// Resolves a context card's `icon` - an opaque token the host chose
+  /// ("package") - to a picture. Returning null, or leaving this unset, means
+  /// the card draws no icon, which is a perfectly good card.
+  final Widget? Function(String token, double size)? cardIcon;
 
   /// Optional: a host that bundles 3D artwork for topics resolves an icon's
   /// `asset_name` to it here (e.g. `App3D.values.byName`). Null - the default -

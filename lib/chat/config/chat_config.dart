@@ -1,8 +1,12 @@
 import 'dart:convert';
 
+import 'package:flutter/widgets.dart' show Widget;
+
 import 'chat_logger.dart';
+import '../context_card.dart';
 import '../storage/api/chat_storage_adapter.dart';
 import '../models.dart';
+import 'chat_format.dart';
 import 'chat_offline.dart';
 import 'chat_sender_roles.dart';
 import 'chat_theme.dart';
@@ -54,6 +58,25 @@ class ChatConfig {
   /// What survives a dead network: the outbox, the saved page, or neither.
   /// Both halves are off by default - see [ChatOffline].
   final ChatOffline offline;
+
+  /// What this room is about, as the HOST described it, when the session
+  /// already carried one. The engine's own copy (`channel-details`) replaces
+  /// it once the socket answers; this is what the card shows until then, and
+  /// what it shows at all for a host that sends the card with the session.
+  final ChatContextCard? contextCard;
+
+  /// How `money` and `date` card values are turned into text. One path, no
+  /// format literals in any widget.
+  final ChatFormat format;
+
+  /// Opens a context card's host-space deeplink (`dms://package/718421`).
+  /// Null - no handler - and the card draws no way through: the package
+  /// cannot know what the host's URL space means.
+  final Future<void> Function(String deeplink)? onCardDeeplink;
+
+  /// Resolves a context card's opaque `icon` token to a picture. Null, or a
+  /// null answer, and the card draws no icon.
+  final Widget? Function(String token, double size)? cardIcon;
 
   /// Theme Configuration
   final ChatTheme theme;
@@ -191,6 +214,10 @@ class ChatConfig {
     this.attachmentsEnabled = true,
     this.senderRoles = const ChatSenderRoles(),
     this.offline = ChatOffline.off,
+    this.contextCard,
+    this.format = const ChatFormat(),
+    this.onCardDeeplink,
+    this.cardIcon,
     required this.theme,
     required this.logger,
     required this.storage,
@@ -225,6 +252,10 @@ class ChatConfig {
     bool? attachmentsEnabled,
     ChatSenderRoles? senderRoles,
     ChatOffline? offline,
+    ChatContextCard? contextCard,
+    ChatFormat? format,
+    Future<void> Function(String deeplink)? onCardDeeplink,
+    Widget? Function(String token, double size)? cardIcon,
     ChatTheme? theme,
     ChatLogger? logger,
     ChatStorageAdapter? storage,
@@ -246,6 +277,10 @@ class ChatConfig {
       attachmentsEnabled: attachmentsEnabled ?? this.attachmentsEnabled,
       senderRoles: senderRoles ?? this.senderRoles,
       offline: offline ?? this.offline,
+      contextCard: contextCard ?? this.contextCard,
+      format: format ?? this.format,
+      onCardDeeplink: onCardDeeplink ?? this.onCardDeeplink,
+      cardIcon: cardIcon ?? this.cardIcon,
       theme: theme ?? this.theme,
       logger: logger ?? this.logger,
       storage: storage ?? this.storage,

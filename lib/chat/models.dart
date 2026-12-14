@@ -18,16 +18,6 @@ class SupportChannelType extends ChannelType {
   Map<String, dynamic> toJson() => {'type': 'support'};
 }
 
-/// A package channel: `{ "type": "package", "package_id": <id> }`.
-class PackageChannelType extends ChannelType {
-  final int packageId;
-
-  const PackageChannelType(this.packageId);
-
-  @override
-  Map<String, dynamic> toJson() => {'type': 'package', 'package_id': packageId};
-}
-
 /// A room the host backend opened for the signed-in member: which channel,
 /// who they are in it, and the single-use token for the first socket connect.
 class ChatSession {

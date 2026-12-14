@@ -11,7 +11,7 @@ class MockChatService extends ChatService {
   final List<ChatServiceListener> _listeners = [];
   final List<Message> _messages = [];
 
-  ChatTheme _theme = ChatTheme.houExpress();
+  ChatTheme _theme = ChatTheme.neutral();
   String _channelName = 'Channel';
   String _userName = ''; // unresolved; the UI shows a graceful fallback
   String _userCode = '';

@@ -127,6 +127,10 @@ const Map<String, Map<String, String>> chatStrings = {
     'offlineQueueFull': 'Too many messages are already waiting to send.',
     'offlineTooOld': 'This message waited too long and was not sent.',
     'offlineCached': 'Showing saved messages — reconnecting…',
+    /* Context card. Only the two words the CARD itself cannot carry: every
+       label, value and status on it is the host's own. */
+    'cardOpen': 'Open details',
+    'cardUpdated': 'Updated {at}',
   },
   'km': {
     'inputHint': 'សរសេរសារ',
@@ -244,5 +248,8 @@ const Map<String, Map<String, String>> chatStrings = {
     'offlineQueueFull': 'មានសារច្រើនពេកកំពុងរង់ចាំផ្ញើ។',
     'offlineTooOld': 'សារនេះរង់ចាំយូរពេក ហើយមិនបានផ្ញើទេ។',
     'offlineCached': 'កំពុងបង្ហាញសារដែលបានរក្សាទុក — កំពុងតភ្ជាប់ឡើងវិញ…',
+    // Context card
+    'cardOpen': 'បើកព័ត៌មានលម្អិត',
+    'cardUpdated': 'បានធ្វើបច្ចុប្បន្នភាព {at}',
   },
 };

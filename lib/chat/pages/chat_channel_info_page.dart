@@ -101,20 +101,15 @@ class _ChatChannelInfoPageState extends State<ChatChannelInfoPage> {
         final themeData = jsonDecode(themeJson) as Map<String, dynamic>;
         final color = themeData['color'] as String?;
 
-        ChatTheme theme;
-        switch (color) {
-          case 'blue':
-            theme = ChatTheme.blue();
-            break;
-          case 'green':
-            theme = ChatTheme.green();
-            break;
-          case 'red':
-          default:
-            theme = ChatTheme.houExpress();
-        }
-
-        _chatService.setSelectedTheme(theme);
+        // Only a colour the picker actually offers overrides the host's own
+        // theme; anything else (an empty or future value) leaves it standing.
+        final ChatTheme? theme = switch (color) {
+          'red' => ChatTheme.red(),
+          'blue' => ChatTheme.blue(),
+          'green' => ChatTheme.green(),
+          _ => null,
+        };
+        if (theme != null) _chatService.setSelectedTheme(theme);
       }
     } catch (e) {
       _chatConfig.logger.e('Error loading saved theme: $e');
@@ -238,20 +233,11 @@ class _ChatChannelInfoPageState extends State<ChatChannelInfoPage> {
                 ),
                 TextButton(
                   onPressed: () {
-                    ChatTheme theme;
-                    switch (selectedTheme) {
-                      case 'red':
-                        theme = ChatTheme.houExpress();
-                        break;
-                      case 'blue':
-                        theme = ChatTheme.blue();
-                        break;
-                      case 'green':
-                        theme = ChatTheme.green();
-                        break;
-                      default:
-                        theme = ChatTheme.houExpress();
-                    }
+                    final theme = switch (selectedTheme) {
+                      'blue' => ChatTheme.blue(),
+                      'green' => ChatTheme.green(),
+                      _ => ChatTheme.red(),
+                    };
                     // Store the selected theme in the service
                     _chatService.setSelectedTheme(theme);
 

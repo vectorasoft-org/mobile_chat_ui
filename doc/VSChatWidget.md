@@ -237,9 +237,92 @@ notify:  (context, message) async => showInfoDialog(context: context, message: m
 | Media button in the app bar | Opens the panel on the Media tab |
 | "Load older" in Media/Files | Pages back through history; the room's list gains them too |
 | Info button | Theme choice, cache/downloads cleanup |
+| **Context card** | A strip under the app bar saying what this room is about, in the host's own words - see §5.1 |
 
 Media and Files come from the history the room has loaded, so nothing is
 fetched twice.
+
+### 5.1 The context card
+
+A room about *something* - a parcel, an order, a payout, a patient - shows that
+something at the top of the room. The card is a standard contract, identical on
+the mobile and web widgets. **The widget knows its shape and nothing of its
+meaning**: the host writes every label, value and status; the widget only lays
+them out and formats the two value kinds it is told about.
+
+```jsonc
+{
+  "title":    "6B01259649",                               // required
+  "subtitle": "Sokha · 012 345 678",                      // optional
+  "mode":     "snapshot",                                 // snapshot (default) | minimal
+  "status":   { "label": "In transit", "tone": "info" },  // tone: neutral|info|success|warning|danger
+  "currency": "USD",                                      // fallback for money lines
+  "lines": [                                              // ordered; the host's order is the reading order
+    { "label": "COD",     "value": 12.50, "kind": "money", "currency": "USD" },
+    { "label": "Booked",  "value": "2026-12-01", "kind": "date" },
+    { "label": "Scanned", "value": "2026-12-13T10:00:00Z", "kind": "datetime" }
+  ],
+  "deeplink":   "dms://package/6B01259649",                // the live record, in the HOST's URL space
+  "icon":       "package",                                // an opaque token the host resolves
+  "updated_at": "2026-12-13T10:00:00Z"
+}
+```
+
+Where the widget reads it from, in order: `context_card` on the session the host
+returned, then `context_card` on the engine's `channel-details`, then any
+`channel-changed` the host pushes while the room is open. A `card_mode` sent
+beside the card at any of the three supplies the mode when the card names none.
+
+| Field | Behaviour |
+|---|---|
+| `title` | The only required field. No title ⇒ no card |
+| `status.tone` | A tone this build does not know draws as `neutral` |
+| `lines[].kind` | `money` → `ChatFormat.formatMoney`, `date` → `formatDate`, `datetime` → `formatDateTime`, anything else → shown verbatim |
+| `lines[].value` | For `money`, either a raw number or a string the host has already formatted - see below |
+| `currency` | A currency CODE (`"USD"`, `"KHR"`), per line or card-level as the fallback. **With none, the amount prints bare** - the widget does not guess whose money it is |
+| `deeplink` | Handed to `VSChatOptions.onDeeplink`. **No handler ⇒ no control is drawn** - the package has no idea what `dms://` means, and never follows it itself. Identify the record the way the RECEIVING APP looks it up, not the way your database does: a numeric primary key in the link is the commonest way to ship a card whose button opens nothing |
+| `icon` | Resolved by `VSChatOptions.cardIcon`. Unresolved ⇒ no icon, which is a perfectly good card |
+| `mode` | `minimal` keeps **title + deeplink only** - for a tenant whose subject data must not sit at rest in chat-service. Read from the card, else from the channel's `card_mode`, else `snapshot`. Enforced **both on parse and at render**, so a stale full snapshot stored before a kind was tightened cannot leak its detail. An unrecognised mode is treated as `minimal`, since mode is a sensitivity flag |
+
+An absent card, an unknown field, an unknown `kind` or `tone` and extra fields
+all degrade quietly: this package ships inside apps released on their own
+cadence, so an old build *will* meet newer engine data.
+
+```dart
+VSChat.init(VSChatOptions(
+  api: apiDio,
+  // The defaults are usually right; pass one only to change them.
+  format: const ChatFormat(decimals: 2, symbols: {'CHF': 'Fr.'}),
+  onDeeplink: (link) => MyRouter.open(link),            // the host's URL space
+  cardIcon: (token, size) => MyCardArt.of(token, size), // the host's artwork
+));
+```
+
+#### Money, dates and times
+
+`money`, `date` and `datetime` go through `ChatFormat` - there is no format
+literal anywhere in the widget.
+
+- **A `money` value may arrive either way, and the widget handles both.** Given
+  a raw number (`12.50`) it groups it and gives it the decimals its currency is
+  written with (`KHR`, `VND`, `JPY` and friends are written whole). Given a
+  string the host has already formatted, it prints that string as written.
+  Which of the two a host sends is the host's decision, not the widget's: a
+  host that formats money identically on its other surfaces will usually want
+  its own strings here so the same figure reads the same everywhere, and one
+  that does not will want the widget to do it from `currency`.
+- The symbol comes from the `currency` CODE, from the line or the card. With
+  **no currency the amount prints bare** - `1,234.50`, no symbol invented. A
+  code with no known symbol prints as the code: `CHF 1,200.00`. `៛` and `₫`
+  trail the amount; the rest lead.
+- **A string that is already formatted is passed through unchanged** -
+  `"$12.50"` stays `"$12.50"`. It is never re-parsed, so it can never collapse
+  to `0.00`. That trap bites only at values ≥ 1,000, which is how it ships
+  unnoticed; the same applies to any value no number can be read from.
+- Dates render `YYYY-MM-DD` and datetimes `YYYY-MM-DD HH:MM` - digits and
+  dashes, no month-name table, so the shape does not change with the language.
+- Pass `ChatFormat(money: ..., date: ..., dateTime: ...)` to format the host's
+  own way; `money` is handed the raw value and the currency code.
 
 ---
 
@@ -247,9 +330,14 @@ fetched twice.
 
 ```dart
 theme: ChatTheme.brand(const Color(0xFF0D6EFD)),   // one colour themes everything
-theme: ChatTheme.houExpress(),                      // = brand(#EC1D27)
+theme: ChatTheme.neutral(),                         // the package default: slate #475569
+theme: ChatTheme.houExpress(),                      // = brand(#EC1D27), for Hou Express
 theme: ChatTheme.brand(c).copyWith(messageReceivedBackground: Colors.white),
 ```
+
+**The default is `ChatTheme.neutral()`** - a brand-neutral slate that belongs to
+nobody. A host that wants its own brand passes it in; the package ships no one
+else's colours.
 
 `ChatTheme` exposes about 40 colours: bubbles, input bar, recorder, audio
 player and more. `brand()` derives a consistent set from one colour. Use
@@ -323,10 +411,13 @@ user's login. Responses use the envelope `{status: 'OK', data}` or
 | `GET /chat/resource/{full_path}` | – | file bytes | Member-only proxy (uploads need the storage secret). This route serves EVERY attachment the user views, whichever surface sent it: a message's stored URL was minted by the *sender's* surface (another app class, the web widget), so on ingest the widget rebases each attachment onto this route via the storage `full_path` (the URL tail after `/resource/`, or `object.full_path`) — `ChatConfig.rebaseAttachments` |
 | `GET /chat/location/get-thumbnail?lat&lon` | – | PNG | *Optional.* Without it, location messages show a placeholder |
 
-**Session** = `{base_url, api_key, channel_id, user_id, token, name?, members?}`.
+**Session** = `{base_url, api_key, channel_id, user_id, token, name?, members?,
+context_card?}`.
 `base_url` and `api_key` are chat-service's public socket address and app key.
 `token` is a one-time socket token for `user_id`. If `members` is included,
-the Members tab uses it without an extra call.
+the Members tab uses it without an extra call. `context_card` is the §5.1 card
+and shows the moment the room opens, before the socket answers; the engine's
+own stored copy replaces it as soon as `channel-details` comes back.
 
 **Rules every host must keep:**
 1. Take the user **only** from the login token. Ignore any user id in a request.

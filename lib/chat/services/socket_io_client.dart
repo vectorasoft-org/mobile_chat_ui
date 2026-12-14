@@ -4,6 +4,7 @@ import 'package:flutter/foundation.dart';
 import '../config/chat_capabilities.dart';
 import 'package:vs_chat_flutter/chat/config/chat_config.dart';
 import 'package:socket_io_client/socket_io_client.dart' as IO;
+import 'package:vs_chat_flutter/chat/context_card.dart';
 import 'package:vs_chat_flutter/chat/models.dart';
 import 'package:vs_chat_flutter/chat/services/chat_service.dart';
 
@@ -37,6 +38,12 @@ class StreamChatSocketIoClient {
   /// every own message sent up to then shows two ticks. Same rule as the web
   /// widget (vschat.js noteSeen).
   final ValueNotifier<DateTime?> seenAt = ValueNotifier<DateTime?>(null);
+
+  /// The room's context card, as the engine last echoed it: from
+  /// `channel-details` on open, and again whenever `channel-changed` says the
+  /// host pushed a fresh one. Null while the room has none.
+  final ValueNotifier<ChatContextCard?> contextCard =
+      ValueNotifier<ChatContextCard?>(null);
 
   void Function(Message)? onNewMessage;
   void Function(List<String>)? onDeletedMessages;
@@ -109,6 +116,10 @@ class StreamChatSocketIoClient {
         _noteSeen(p['user_id'], p['last_read_at']);
       }
     });
+    // The host may push a fresh context card on a domain event; the engine
+    // relays it here. An engine that sends no such event simply never fires
+    // this, and the card stays the snapshot the room opened with.
+    _socket!.on('channel-changed', _handleChannelChanged);
     _socket!.on('ping', (_) => config.logger.d("socket ping"));
     _socket!.on('pong', (_) => config.logger.d("socket pong"));
     _socket!.connect();
@@ -126,6 +137,22 @@ class StreamChatSocketIoClient {
 
   void dispose() {
     _socket?.disconnect().clearListeners();
+  }
+
+  /// A `channel-changed` payload. Only this room's card is taken, and only
+  /// when the payload actually carries one: an event about something else
+  /// (a renamed room, a status change) must not blank the card on screen.
+  void _handleChannelChanged(dynamic payload) {
+    if (payload is! Map) return;
+    final id = payload['channel_id']?.toString();
+    if (id != null && _joinedChannel != null && id != _joinedChannel) return;
+    if (!payload.containsKey('context_card')) return;
+    contextCard.value = ChatContextCard.tryParse(
+      payload['context_card'],
+      channelMode: payload['card_mode'] == null
+          ? null
+          : ChatContextCard.parseMode(payload['card_mode']),
+    );
   }
 
   void _noteSeen(dynamic userId, dynamic at) {

@@ -12,6 +12,7 @@ import 'package:vs_chat_flutter/core/ext/iterable.dart';
 import '../config/chat_config.dart';
 import '../config/chat_theme.dart';
 import '../config/chat_service_listener.dart';
+import '../context_card.dart';
 import '../models.dart';
 import '../offline/offline_store.dart';
 import 'chat_service.dart';
@@ -64,6 +65,11 @@ class RealChatService extends ChatService {
 
   /// When another member last read this room - drives the seen ticks.
   ValueListenable<DateTime?> get seenAt => _socketClient.seenAt;
+
+  /// The room's context card, kept current: the stored snapshot the room
+  /// opened with, replaced whenever the host pushes a fresh one.
+  ValueListenable<ChatContextCard?> get contextCard =>
+      _socketClient.contextCard;
 
   /// Is the socket up? Drives the room's "no connection" strip, and is public
   /// so a host can render its own indicator instead.
@@ -1977,27 +1983,44 @@ class RealChatService extends ChatService {
   }
 
   @override
-  Future<String?> getChannelName({required String channelId}) async {
+  Future<String?> getChannelName({required String channelId}) async =>
+      (await getChannelDetails(channelId: channelId)).name;
+
+  @override
+  Future<ChatChannelDetails> getChannelDetails({
+    required String channelId,
+  }) async {
     try {
-      config.logger.i(
-        '[RealChatService] Fetching channel name for: $channelId',
-      );
+      config.logger.i('[RealChatService] Fetching channel details: $channelId');
 
       final response = await _socketClient.getChannelDetails();
 
-      // Extract the name from the response data
       final data = response['data'] as Map<String, dynamic>?;
       final name = data?['name'] as String?;
+      // The card is the host's words, stored verbatim: an engine that does
+      // not send one, or sends something this build cannot read, leaves it
+      // null and the room draws no card at all. The channel's own `card_mode`
+      // (its ticket kind's) applies when the card itself names no mode, so
+      // tightening a kind takes effect on a card stored before it.
+      final card = ChatContextCard.tryParse(
+        data?['context_card'],
+        channelMode: data?['card_mode'] == null
+            ? null
+            : ChatContextCard.parseMode(data?['card_mode']),
+      );
+      if (card != null) _socketClient.contextCard.value = card;
 
-      config.logger.d('[RealChatService] Channel name fetched: $name');
-      return name;
+      config.logger.d(
+        '[RealChatService] Channel details: name=$name, card=${card != null}',
+      );
+      return ChatChannelDetails(name: name, card: card);
     } catch (e) {
       config.logger.e(
-        '[RealChatService] Error fetching channel name',
+        '[RealChatService] Error fetching channel details',
         error: e,
       );
-      // Return null on error so we can fallback to channelId in UI
-      return null;
+      // On error the UI falls back to the channel id and the session's card.
+      return const ChatChannelDetails();
     }
   }
 }

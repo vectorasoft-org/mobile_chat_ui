@@ -20,8 +20,10 @@ import 'config/chat_config.dart';
 import 'config/chat_sender_roles.dart';
 import 'config/chat_theme.dart';
 import 'config/chat_theme_provider.dart';
+import 'context_card.dart';
 import 'message_bubble.dart';
 import 'models.dart';
+import 'widgets/chat_context_card_view.dart';
 import 'widgets/chat_input_section.dart';
 import 'widgets/audio_player_widget.dart';
 import 'pages/video_player_page.dart';
@@ -67,6 +69,16 @@ class _ChatPageState extends State<ChatPage> {
   late ChatTheme _currentTheme;
   String? _channelId;
 
+  /// What this room is about (§2.2). Starts as whatever the session carried,
+  /// is replaced by the engine's stored snapshot once `channel-details`
+  /// answers, and again on every card the host pushes afterwards.
+  ChatContextCard? _contextCard;
+
+  /// The engine's own copy of that card: the stored snapshot `channel-details`
+  /// answers with, and every refresh the host pushes while the room is open.
+  late final ValueListenable<ChatContextCard?> _cardFromEngine =
+      (_chatService as RealChatService).contextCard;
+
   bool initializing = true;
 
   @override
@@ -74,6 +86,8 @@ class _ChatPageState extends State<ChatPage> {
     super.initState();
     // Initialize _chatConfig from the service
     _chatConfig = (_chatService as RealChatService).config;
+    _contextCard = _chatConfig.contextCard;
+    _cardFromEngine.addListener(_onCardChanged);
     _channelName = 'Channel';
     _currentTheme = _chatService.getSelectedTheme();
 
@@ -105,18 +119,26 @@ class _ChatPageState extends State<ChatPage> {
               .then((_) {
                 _chatConfig.logger.i("Joined channel `$channelId`");
                 return _chatService
-                    .getChannelName(channelId: channelId)
-                    .then((name) {
-                      if (name != null && mounted) {
-                        setState(() {
+                    .getChannelDetails(channelId: channelId)
+                    .then((details) {
+                      if (!mounted) return;
+                      final name = details.name;
+                      // The engine's stored card wins over the one the
+                      // session carried: it is the same snapshot, only
+                      // fresher if the host has pushed since.
+                      final card = details.card;
+                      if (name == null && card == null) return;
+                      setState(() {
+                        if (name != null) {
                           _channelName = name;
                           _chatService.setChannelName(name);
-                        });
-                      }
+                        }
+                        if (card != null) _contextCard = card;
+                      });
                     })
                     .catchError((e) {
                       _chatConfig.logger.e(
-                        'Error fetching channel name',
+                        'Error fetching channel details',
                         error: e,
                       );
                     });
@@ -137,8 +159,17 @@ class _ChatPageState extends State<ChatPage> {
 
   @override
   void dispose() {
+    _cardFromEngine.removeListener(_onCardChanged);
     _chatService.dispose();
     super.dispose();
+  }
+
+  /// A card the host pushed while the room is open. A null never clears the
+  /// card on screen - the engine's silence is not a retraction.
+  void _onCardChanged() {
+    final card = _cardFromEngine.value;
+    if (card == null || !mounted) return;
+    setState(() => _contextCard = card);
   }
 
   void _loadSavedTheme() {
@@ -148,20 +179,15 @@ class _ChatPageState extends State<ChatPage> {
         final themeData = jsonDecode(themeJson) as Map<String, dynamic>;
         final color = themeData['color'] as String?;
 
-        ChatTheme theme;
-        switch (color) {
-          case 'blue':
-            theme = ChatTheme.blue();
-            break;
-          case 'green':
-            theme = ChatTheme.green();
-            break;
-          case 'red':
-          default:
-            theme = ChatTheme.houExpress();
-        }
-
-        _chatService.setSelectedTheme(theme);
+        // Only a colour the picker actually offers overrides the host's own
+        // theme; anything else (an empty or future value) leaves it standing.
+        final ChatTheme? theme = switch (color) {
+          'red' => ChatTheme.red(),
+          'blue' => ChatTheme.blue(),
+          'green' => ChatTheme.green(),
+          _ => null,
+        };
+        if (theme != null) _chatService.setSelectedTheme(theme);
       }
     } catch (e) {
       _chatConfig.logger.e('Error loading saved theme: $e');
@@ -372,10 +398,28 @@ class _ChatPageState extends State<ChatPage> {
                   );
                 },
               );
-              return _appearanceBackground(
-                appearance,
-                backgroundColor,
-                content,
+              // The context card sits between the app bar and the
+              // conversation - above the appearance background, which is the
+              // message canvas and must not tint the card.
+              final card = _contextCard;
+              return Column(
+                children: [
+                  if (card != null)
+                    ChatContextCardView(
+                      card: card,
+                      format: _chatConfig.format,
+                      accent: primaryColor,
+                      onDeeplink: _chatConfig.onCardDeeplink,
+                      iconBuilder: _chatConfig.cardIcon,
+                    ),
+                  Expanded(
+                    child: _appearanceBackground(
+                      appearance,
+                      backgroundColor,
+                      content,
+                    ),
+                  ),
+                ],
               );
             },
           ),
