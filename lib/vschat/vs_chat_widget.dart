@@ -72,6 +72,10 @@ class _VSChatWidgetState extends State<VSChatWidget> {
   /// paint with data ([_chipInit]); the user's later choice then persists.
   String _chip = 'all';
   bool _chipInit = false;
+  /// Unread across the rooms this list can actually show. The server total also
+  /// counts rooms the caller cannot list (archived, no longer a member), so a
+  /// chip built on it promises rows that are not there.
+  int _listedUnread = 0;
 
   Color get _primary => VSChat.options.theme.primaryColor;
 
@@ -211,6 +215,9 @@ class _VSChatWidgetState extends State<VSChatWidget> {
 
   Widget _list(List<Map<String, dynamic>> all) {
     final q = _query.toLowerCase();
+    _listedUnread = all
+        .where((r) => !_roomHidden(r))
+        .fold<int>(0, (n, r) => n + VSChatInbox.countOf('${r['channel_id']}'));
     // Searching overrides the chips: search the whole set, newest first.
     if (q.isNotEmpty) {
       final rows = all.where((r) => _searchText(r).contains(q)).toList()
@@ -659,7 +666,7 @@ class _VSChatWidgetState extends State<VSChatWidget> {
   /// scrolling the chips, as an outline button matched in height and style to
   /// the search field beside it.
   Widget _searchRow() {
-    final total = VSChatInbox.total.value;
+    final total = _listedUnread;
     return Padding(
       padding: const EdgeInsets.fromLTRB(12, 10, 12, 2),
       child: Row(
