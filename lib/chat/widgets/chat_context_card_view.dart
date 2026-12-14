@@ -90,11 +90,32 @@ class _ChatContextCardViewState extends State<ChatContextCardView> {
         !_minimal && (card.lines.isNotEmpty || card.updatedAt != null);
     final showLink = card.deeplink != null && widget.onDeeplink != null;
 
+    // A card that FLOATS above the conversation rather than a strip bolted to
+    // its top: inset from the edges, rounded, a fine all-round line, and two
+    // soft shadows (a tight contact one and a wide ambient one) for a slight
+    // lift. The bottom margin is the room the shadow falls in - the message
+    // list is drawn after this and would paint over a shadow cast onto it.
     return Container(
       width: double.infinity,
-      decoration: const BoxDecoration(
+      clipBehavior: Clip.antiAlias,
+      margin: const EdgeInsets.fromLTRB(10, 8, 10, 10),
+      decoration: BoxDecoration(
         color: Colors.white,
-        border: Border(bottom: BorderSide(color: _hairline)),
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(color: _hairline),
+        boxShadow: const [
+          BoxShadow(
+            color: Color(0x0F000000),
+            blurRadius: 2,
+            offset: Offset(0, 1),
+          ),
+          BoxShadow(
+            color: Color(0x1A000000),
+            blurRadius: 12,
+            spreadRadius: -2,
+            offset: Offset(0, 5),
+          ),
+        ],
       ),
       child: Column(
         mainAxisSize: MainAxisSize.min,
@@ -236,7 +257,10 @@ class _ChatContextCardViewState extends State<ChatContextCardView> {
               ChatLocalizations.text(
                 context,
                 'cardUpdated',
-              ).replaceAll('{at}', ChatFormat.defaultDate(at.toLocal())),
+              ).replaceAll(
+                '{at}',
+                widget.format.formatDate(at.toLocal().toIso8601String()),
+              ),
               style: const TextStyle(fontSize: 11, height: 1.4, color: _muted),
             ),
           ),
