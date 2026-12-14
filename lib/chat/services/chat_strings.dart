@@ -117,6 +117,14 @@ const Map<String, Map<String, String>> chatStrings = {
     'startChat': 'Start chat',
     'detailOptional': 'Add details (optional)',
     'notifyNote': 'Everyone in the chat will be notified.',
+    // New-chat subject step (§2.7): naming the parcel/booking/payout a chat is about.
+    'subjectPrompt': 'Scan a QR code or enter the receiver’s phone.',
+    'subjectHint': 'QR code or phone (optional)',
+    'subjectFind': 'Find',
+    'subjectSkip': 'Skip — start without one',
+    'subjectPick': 'Choose the right one',
+    'subjectNone': 'Nothing matched that. You can still start a chat and describe it.',
+    'startAnyway': 'Start anyway',
     // Visitor mode (a public app with no backend): the first message is the start.
     'howCanWeHelp': 'How can we help?',
     /* Offline (ChatOffline). The same keys and wording as the web widget's
@@ -240,6 +248,13 @@ const Map<String, Map<String, String>> chatStrings = {
     'startChat': 'ចាប់ផ្ដើមជជែក',
     'detailOptional': 'បន្ថែមព័ត៌មានលម្អិត (មិនចាំបាច់)',
     'notifyNote': 'អ្នកទាំងអស់ក្នុងការជជែកនឹងទទួលបានការជូនដំណឹង។',
+    'subjectPrompt': 'ស្កេនកូដ QR ឬបញ្ចូលលេខទូរស័ព្ទអ្នកទទួល។',
+    'subjectHint': 'កូដ QR ឬលេខទូរស័ព្ទ (មិនចាំបាច់)',
+    'subjectFind': 'ស្វែងរក',
+    'subjectSkip': 'រំលង — ចាប់ផ្ដើមដោយគ្មាន',
+    'subjectPick': 'ជ្រើសរើសមួយដែលត្រឹមត្រូវ',
+    'subjectNone': 'រកមិនឃើញ។ អ្នកនៅតែអាចចាប់ផ្ដើមជជែក ហើយពិពណ៌នាវាបាន។',
+    'startAnyway': 'ចាប់ផ្ដើមទោះជាយ៉ាងណា',
     'howCanWeHelp': 'តើយើងអាចជួយអ្នកបានយ៉ាងដូចម្តេច?',
     // Offline (ChatOffline) - a missing key here falls back to English.
     'offlineBanner': 'គ្មានការតភ្ជាប់ — សាររបស់អ្នកនឹងផ្ញើនៅពេលមានអ៊ីនធឺណិតវិញ។',

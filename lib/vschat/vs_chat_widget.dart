@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 
 import '../chat/config/chat_capabilities.dart';
+import '../chat/context_card.dart';
+import '../chat/widgets/chat_context_card_view.dart';
 import 'topic_icon.dart';
 import 'vs_chat.dart';
 import 'vs_chat_inbox.dart';
@@ -1107,9 +1109,54 @@ class VSChatTopicsView extends StatefulWidget {
     VSChatPresentation? presentation,
   }) async {
     final topic = t['topic'].toString();
+
+    /* §2.7: a SUBJECT topic that can be looked up (today only `package`) asks
+       for the parcel first - an optional QR / receiver phone the host turns
+       into 0 / 1 / N candidates. The user confirms one, picks from several, or
+       skips to start without a subject (the fallback). A subject topic that
+       carries no lookup, and every subject-less topic, open straight through. */
+    final subjectType = (t['subject_type'] ?? '').toString().trim();
+    final canSearch = t['can_search'] == true;
+    if (subjectType.isNotEmpty && canSearch) {
+      final choice = await VSChatSubjectSheet.show(
+        context,
+        topic: topic,
+        title: (t['name'] ?? topic).toString(),
+      );
+      if (choice == null || !context.mounted) return; // dismissed
+      return _startWithDetail(
+        context,
+        t,
+        subjectId: choice.subjectId, // null = the user chose to start without one
+        confirmed: true, // the sheet was a deliberate choice
+        presentation: presentation,
+      );
+    }
+
+    return _startWithDetail(context, t, presentation: presentation);
+  }
+
+  /// Open [t], first asking its one optional question ([VSChatDetailSheet])
+  /// when it has one. [subjectId] binds the room to a resolved subject;
+  /// [confirmed] skips the first-open Yes/No when the caller already made a
+  /// deliberate choice (the detail sheet's "Start chat", or the subject pick).
+  static Future<void> _startWithDetail(
+    BuildContext context,
+    Map<String, dynamic> t, {
+    String? subjectId,
+    bool confirmed = false,
+    VSChatPresentation? presentation,
+  }) async {
+    final topic = t['topic'].toString();
     final question = (t['detail_prompt'] ?? '').toString().trim();
     if (question.isEmpty) {
-      return VSChat.start(context, topic: topic, presentation: presentation);
+      return VSChat.start(
+        context,
+        topic: topic,
+        subjectId: subjectId,
+        confirmed: confirmed,
+        presentation: presentation,
+      );
     }
     final detail = await VSChatDetailSheet.show(
       context,
@@ -1120,6 +1167,7 @@ class VSChatTopicsView extends StatefulWidget {
     await VSChat.start(
       context,
       topic: topic,
+      subjectId: subjectId,
       detail: detail,
       confirmed: true, // the sheet's "Start chat" was the deliberate tap
       presentation: presentation,
@@ -1333,6 +1381,271 @@ class _VSChatDetailSheetState extends State<VSChatDetailSheet> {
             child: Text(VSChat.t('startChat')),
           ),
         ],
+      ),
+    );
+  }
+}
+
+/// What [VSChatSubjectSheet] resolves to: a chosen subject, or a deliberate
+/// "start without one". A dismissed sheet is null, not this.
+class VSChatSubjectChoice {
+  const VSChatSubjectChoice.subject(this.subjectId);
+  const VSChatSubjectChoice.none() : subjectId = null;
+
+  /// The resolved subject's id, or null to open the topic without a subject.
+  final String? subjectId;
+}
+
+/// §2.7: the New-Chat step that names the parcel/booking/payout a chat is
+/// about. The user scans/types an optional identifier; the host
+/// ([VSChat.resolveSubject]) returns 0 / 1 / N candidate cards. Resolves to the
+/// chosen subject, to "start without one", or null when dismissed.
+class VSChatSubjectSheet extends StatefulWidget {
+  const VSChatSubjectSheet({super.key, required this.topic, required this.title});
+
+  final String topic;
+  final String title;
+
+  static Future<VSChatSubjectChoice?> show(
+    BuildContext context, {
+    required String topic,
+    required String title,
+  }) => showModalBottomSheet<VSChatSubjectChoice>(
+    context: context,
+    isScrollControlled: true,
+    useSafeArea: true,
+    backgroundColor: Colors.white,
+    shape: const RoundedRectangleBorder(
+      borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+    ),
+    builder: (_) => VSChatSubjectSheet(topic: topic, title: title),
+  );
+
+  @override
+  State<VSChatSubjectSheet> createState() => _VSChatSubjectSheetState();
+}
+
+class _VSChatSubjectSheetState extends State<VSChatSubjectSheet> {
+  final _text = TextEditingController();
+  bool _busy = false;
+  bool _searched = false; // a search has run (so "nothing matched" is meaningful)
+  List<Map<String, dynamic>> _candidates = const [];
+
+  @override
+  void dispose() {
+    _text.dispose();
+    super.dispose();
+  }
+
+  Future<void> _find() async {
+    if (_busy) return;
+    setState(() => _busy = true);
+    List<Map<String, dynamic>> found = const [];
+    try {
+      found = await VSChat.resolveSubject(widget.topic, query: _text.text);
+    } finally {
+      if (mounted) {
+        setState(() {
+          _busy = false;
+          _searched = true;
+          _candidates = found;
+        });
+      }
+    }
+  }
+
+  void _pick(String? subjectId) => Navigator.pop(
+    context,
+    subjectId == null
+        ? const VSChatSubjectChoice.none()
+        : VSChatSubjectChoice.subject(subjectId),
+  );
+
+  @override
+  Widget build(BuildContext context) {
+    final accent = VSChat.options.theme.primaryColor;
+    return Padding(
+      padding: EdgeInsets.fromLTRB(
+        20,
+        12,
+        20,
+        20 + MediaQuery.of(context).viewInsets.bottom,
+      ),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Center(
+            child: Container(
+              width: 40,
+              height: 4,
+              decoration: BoxDecoration(
+                color: const Color(0xFFD1D5DB),
+                borderRadius: BorderRadius.circular(2),
+              ),
+            ),
+          ),
+          const SizedBox(height: 18),
+          Text(
+            widget.title,
+            style: const TextStyle(
+              fontSize: 18,
+              fontWeight: FontWeight.w700,
+              color: Color(0xFF111827),
+            ),
+          ),
+          const SizedBox(height: 6),
+          Text(
+            VSChat.t('subjectPrompt'),
+            style: const TextStyle(
+              fontSize: 15,
+              height: 1.4,
+              color: Color(0xFF4B5563),
+            ),
+          ),
+          const SizedBox(height: 14),
+          Row(
+            children: [
+              Expanded(
+                child: TextField(
+                  controller: _text,
+                  autofocus: true,
+                  textInputAction: TextInputAction.search,
+                  onSubmitted: (_) => _find(),
+                  decoration: InputDecoration(
+                    hintText: VSChat.t('subjectHint'),
+                    filled: true,
+                    fillColor: const Color(0xFFF9FAFB),
+                    contentPadding: const EdgeInsets.symmetric(
+                      horizontal: 14,
+                      vertical: 14,
+                    ),
+                    enabledBorder: OutlineInputBorder(
+                      borderRadius: BorderRadius.circular(14),
+                      borderSide: const BorderSide(color: Color(0xFFE5E7EB)),
+                    ),
+                    focusedBorder: OutlineInputBorder(
+                      borderRadius: BorderRadius.circular(14),
+                      borderSide: BorderSide(color: accent, width: 1.5),
+                    ),
+                  ),
+                ),
+              ),
+              const SizedBox(width: 10),
+              FilledButton(
+                onPressed: _busy ? null : _find,
+                style: FilledButton.styleFrom(
+                  backgroundColor: accent,
+                  minimumSize: const Size(72, 52),
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(14),
+                  ),
+                ),
+                child: _busy
+                    ? const SizedBox(
+                        width: 18,
+                        height: 18,
+                        child: CircularProgressIndicator(
+                          strokeWidth: 2,
+                          color: Colors.white,
+                        ),
+                      )
+                    : Text(VSChat.t('subjectFind')),
+              ),
+            ],
+          ),
+          if (_searched && _candidates.isEmpty) ...[
+            const SizedBox(height: 14),
+            Text(
+              VSChat.t('subjectNone'),
+              style: const TextStyle(fontSize: 14, color: Color(0xFF6B7280)),
+            ),
+          ],
+          if (_candidates.isNotEmpty) ...[
+            const SizedBox(height: 14),
+            if (_candidates.length > 1)
+              Padding(
+                padding: const EdgeInsets.only(bottom: 6, left: 2),
+                child: Text(
+                  VSChat.t('subjectPick'),
+                  style: const TextStyle(
+                    fontSize: 13.5,
+                    fontWeight: FontWeight.w500,
+                    color: Color(0xFF6B7280),
+                  ),
+                ),
+              ),
+            Flexible(
+              child: SingleChildScrollView(
+                child: Column(
+                  children: [
+                    for (final c in _candidates)
+                      _SubjectCandidate(
+                        candidate: c,
+                        accent: accent,
+                        onTap: () => _pick(c['subject_id']?.toString()),
+                      ),
+                  ],
+                ),
+              ),
+            ),
+          ],
+          const SizedBox(height: 10),
+          // Always available: start the chat without a subject (the fallback).
+          TextButton(
+            onPressed: () => _pick(null),
+            child: Text(
+              _searched && _candidates.isEmpty
+                  ? VSChat.t('startAnyway')
+                  : VSChat.t('subjectSkip'),
+              style: TextStyle(color: accent, fontWeight: FontWeight.w600),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// One resolved subject in the picker: its §2.2 card, tappable to choose it.
+/// The card renders read-only here - no deeplink control, since the point is
+/// to pick the subject, not open its record.
+class _SubjectCandidate extends StatelessWidget {
+  const _SubjectCandidate({
+    required this.candidate,
+    required this.accent,
+    required this.onTap,
+  });
+
+  final Map<String, dynamic> candidate;
+  final Color accent;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final card = ChatContextCard.tryParse(candidate['card']);
+    return InkWell(
+      onTap: onTap,
+      borderRadius: BorderRadius.circular(14),
+      child: Padding(
+        padding: const EdgeInsets.only(bottom: 8),
+        child: card == null
+            ? Container(
+                padding: const EdgeInsets.all(14),
+                decoration: BoxDecoration(
+                  color: const Color(0xFFF9FAFB),
+                  borderRadius: BorderRadius.circular(14),
+                  border: Border.all(color: const Color(0xFFE5E7EB)),
+                ),
+                child: Text(candidate['subject_id']?.toString() ?? '—'),
+              )
+            : IgnorePointer(
+                child: ChatContextCardView(
+                  card: card,
+                  format: VSChat.options.format,
+                  accent: accent,
+                ),
+              ),
       ),
     );
   }

@@ -163,6 +163,30 @@ class VSChat {
     return _list(await post(options.endpoints.topics, {}));
   }
 
+  /// §2.7: the subjects a SUBJECT topic's typed/scanned identifier resolves to,
+  /// scoped to this user. Each is `{subject_type, subject_id, card}` (card =
+  /// §2.2, nullable when the operator turned cards off). An empty list means
+  /// "no subject" - the caller opens the topic without one (the fallback).
+  /// Never a host feature in visitor mode.
+  static Future<List<Map<String, dynamic>>> resolveSubject(
+    String topic, {
+    String? query,
+  }) async {
+    if (options.visitor != null) return const [];
+    final res = await post(options.endpoints.resolveSubject, {
+      'topic': topic,
+      if (query != null && query.trim().isNotEmpty) 'query': query.trim(),
+    });
+    final data = res['data'];
+    final list = data is Map ? data['candidates'] : null;
+    return list is List
+        ? list
+              .whereType<Map>()
+              .map((e) => e.cast<String, dynamic>())
+              .toList(growable: false)
+        : const [];
+  }
+
   /// Show the room for a session the host API returned
   /// (`{base_url, api_key, channel_id, user_id, token, members?}`).
   static Future<void> open(
@@ -834,6 +858,7 @@ class VSChatAlerts {
 class VSChatEndpoints {
   const VSChatEndpoints({
     this.topics = '/chat/topics',
+    this.resolveSubject = '/chat/resolve-subject',
     this.openChannel = '/chat/open-channel',
     this.openConversation = '/chat/open-conversation',
     this.channelStatus = '/chat/channel-status',
@@ -844,6 +869,12 @@ class VSChatEndpoints {
   });
 
   final String topics;
+
+  /// `{topic, query?}` -> `{candidates: [{subject_type, subject_id, card}]}`:
+  /// §2.7. After a SUBJECT topic is picked in New Chat, the host turns the
+  /// optional QR / phone the user typed into 0 / 1 / N candidate subjects.
+  final String resolveSubject;
+
   final String openChannel;
   final String openConversation;
 
