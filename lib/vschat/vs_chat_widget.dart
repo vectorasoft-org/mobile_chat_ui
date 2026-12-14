@@ -105,7 +105,8 @@ class _VSChatWidgetState extends State<VSChatWidget> {
     setState(() {
       _rooms = VSChat.conversations();
     });
-    await _rooms;
+    final rows = await _rooms;
+    VSChatInbox.reconcile(rows.map((r) => '${r['channel_id']}'));
   }
 
   Future<void> _newChat() async {

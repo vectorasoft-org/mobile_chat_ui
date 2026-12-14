@@ -81,6 +81,35 @@ class VSChatInbox {
 
   static int countOf(String channelId) => counts.value[channelId] ?? 0;
 
+  /// The rooms this person can actually open (the conversation list). The
+  /// server counts every room the chat identity is a member of, including ones
+  /// the app never lists, so the badge sums only these. Null until known: the
+  /// badge then shows the server's count rather than nothing.
+  static Set<String>? _listed;
+
+  static int _sum(Map<String, int> m) {
+    var n = 0;
+    m.forEach((id, c) {
+      if (_listed == null || _listed!.contains(id)) n += c;
+    });
+    return n;
+  }
+
+  /// Tell the inbox which rooms the list shows; the badge recomputes to match.
+  static void reconcile(Iterable<String> channelIds) {
+    _listed = channelIds.toSet();
+    total.value = _sum(counts.value);
+  }
+
+  static Future<void> _reconcileFromList() async {
+    try {
+      final rows = await VSChat.conversations();
+      reconcile(rows.map((r) => '${r['channel_id']}'));
+    } catch (e) {
+      VSChat.options.logger.w('[inbox] could not reconcile with the list: $e');
+    }
+  }
+
   /// Idempotent. Quietly a no-op for a visitor app, and while the user has
   /// no chat identity on the engine yet (their first chat creates it) - call
   /// again after sign-in or from the Chat page.
@@ -178,6 +207,7 @@ class VSChatInbox {
     WidgetsBinding.instance.removeObserver(_lifecycle);
     _dropSocket();
     total.value = 0;
+    _listed = null;
     counts.value = const {};
     lastAt.value = const {};
   }
@@ -237,7 +267,10 @@ class VSChatInbox {
       }
       counts.value = next;
       lastAt.value = nextAt;
-      total.value = int.tryParse(d['total'].toString()) ?? 0;
+      total.value = _listed == null
+          ? (int.tryParse(d['total'].toString()) ?? 0)
+          : _sum(next);
+      _reconcileFromList();
     });
   }
 
@@ -258,10 +291,12 @@ class VSChatInbox {
     final next = Map<String, int>.from(counts.value);
     next[channelId] = (next[channelId] ?? 0) + 1;
     counts.value = next;
+    // A room that just got its first message may not be listed yet: count it.
+    _listed?.add(channelId);
     // Float the room to the top of the list and un-archive it.
     lastAt.value = Map<String, int>.from(lastAt.value)
       ..[channelId] = DateTime.now().millisecondsSinceEpoch;
-    total.value = total.value + 1;
+    total.value = _sum(next);
     _announce(VSChatIncoming(
       channelId: channelId,
       author: ev['author']?.toString(),
@@ -348,7 +383,7 @@ class VSChatInbox {
     if (had == 0) return;
     final next = Map<String, int>.from(counts.value)..remove(channelId);
     counts.value = next;
-    total.value = (total.value - had).clamp(0, 1 << 31);
+    total.value = _sum(next);
   }
 }
 
