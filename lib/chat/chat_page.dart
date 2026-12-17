@@ -16,7 +16,9 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
+import 'config/chat_attachment.dart';
 import 'config/chat_config.dart';
+import 'config/chat_mime.dart';
 import 'config/chat_sender_roles.dart';
 import 'config/chat_theme.dart';
 import 'config/chat_theme_provider.dart';
@@ -604,6 +606,10 @@ class _ChatViewState extends State<ChatView> {
     _downloadHandler = FileDownloadHandler(
       logger: _chatConfig.logger,
       config: _chatConfig,
+      onError: (title, message) => _showSnackbar(title, message),
+      // Anything the handler writes was requested by the user, so hand it to
+      // the system once it is on disk.
+      onFileDownloaded: (fileName, filePath) async => true,
     );
 
     _menuHandler = AttachmentMenuHandler(
@@ -614,11 +620,14 @@ class _ChatViewState extends State<ChatView> {
         _openVideoPlayer(videoUrl, thumbUrl, fileName);
       },
       onFileDownload: (message, attachment) {
+        // "Download" in the long-press menu only saves the file; opening it is
+        // what tapping the attachment does.
         final attachmentType = attachment['type'] as String? ?? 'file';
         _downloadHandler.downloadFileWithSystemFallback(
           message,
           attachment,
           attachmentType,
+          openAfterDownload: false,
         );
       },
       onOpenLocation: (message, attachment) {
@@ -1135,7 +1144,7 @@ class _ChatViewState extends State<ChatView> {
     switch (attachment['type']) {
       case 'image':
         // _chatConfig.logger.d('Rendering image attachment');
-        final fileName = attachment['fallback'] ?? 'image';
+        final fileName = attachmentName(attachment, fallback: 'image');
         return AnimatedOpacity(
           opacity: message.isSending ? 0.5 : 1.0,
           duration: const Duration(milliseconds: 200),
@@ -1186,7 +1195,7 @@ class _ChatViewState extends State<ChatView> {
   ) {
     final mimeType =
         attachment['mime_type'] as String? ?? 'application/octet-stream';
-    final fileName = attachment['title'] as String? ?? 'File';
+    final fileName = attachmentName(attachment);
     final fileSize = attachment['file_size'] as int? ?? 0;
 
     // _chatConfig.logger.d(
@@ -1365,7 +1374,7 @@ class _ChatViewState extends State<ChatView> {
       onLongPress: () => _showAttachmentMenu(
         message,
         attachment,
-        'audio_${DateTime.now().millisecondsSinceEpoch}.ogg',
+        attachmentName(attachment, fallback: 'Voice message'),
       ),
       child: Padding(
         padding: const EdgeInsets.all(4),
@@ -1393,7 +1402,7 @@ class _ChatViewState extends State<ChatView> {
     bool isSelf,
     Message message,
   ) {
-    final fileName = attachment['title'] as String? ?? 'audio.ogg';
+    final fileName = attachmentName(attachment, fallback: 'audio.ogg');
     final fileSize = attachment['file_size'] as int? ?? 0;
     final assetUrl = attachment['asset_url'] as String?;
 
@@ -1401,7 +1410,7 @@ class _ChatViewState extends State<ChatView> {
       'Audio file attachment - name: $fileName, size: ${_formatFileSize(fileSize)}',
     );
 
-    if (assetUrl == null) {
+    if (assetUrl == null || assetUrl.isEmpty) {
       return Padding(
         padding: const EdgeInsets.all(4),
         child: Container(
@@ -1427,8 +1436,13 @@ class _ChatViewState extends State<ChatView> {
         child: Padding(
           padding: const EdgeInsets.all(4),
           child: GestureDetector(
-            onTap: () =>
-                _downloadFileWithSystemFallback(message, attachment, 'audio'),
+            // A tap downloads the file (unless it is already on disk) and hands
+            // it to the system; it plays in the app only as a voiceRecording.
+            onTap: () => _downloadHandler.downloadFileWithSystemFallback(
+              message,
+              attachment,
+              'audio',
+            ),
             onLongPress: () =>
                 _showAttachmentMenu(message, attachment, fileName),
             child: Container(
@@ -1502,7 +1516,7 @@ class _ChatViewState extends State<ChatView> {
   ) {
     final thumbUrl = attachment['thumb_url'] as String?;
     final assetUrl = attachment['asset_url'] as String?;
-    final fileName = attachment['title'] as String? ?? 'video.mp4';
+    final fileName = attachmentName(attachment, fallback: 'video.mp4');
 
     if (thumbUrl == null && assetUrl == null) {
       return Padding(
@@ -1812,62 +1826,19 @@ class _ChatViewState extends State<ChatView> {
     return '${size.toStringAsFixed(1)} ${sizes[i]}';
   }
 
-  /// Extract file extension from MIME type
-  String _getExtensionFromMimeType(String? mimeType) {
-    if (mimeType == null) return 'bin';
-
-    final mimeTypeMap = {
-      // Images
-      'image/jpeg': 'jpg',
-      'image/jpg': 'jpg',
-      'image/png': 'png',
-      'image/gif': 'gif',
-      'image/webp': 'webp',
-      'image/bmp': 'bmp',
-      'image/tiff': 'tiff',
-      'image/svg+xml': 'svg',
-      // Videos
-      'video/mp4': 'mp4',
-      'video/mpeg': 'mpeg',
-      'video/quicktime': 'mov',
-      'video/x-msvideo': 'avi',
-      'video/x-matroska': 'mkv',
-      'video/webm': 'webm',
-      // Audio
-      'audio/mpeg': 'mp3',
-      'audio/mp4': 'm4a',
-      'audio/ogg': 'ogg',
-      'audio/wav': 'wav',
-      'audio/aac': 'aac',
-      'audio/flac': 'flac',
-      // Documents
-      'application/pdf': 'pdf',
-      'application/msword': 'doc',
-      'application/vnd.openxmlformats-officedocument.wordprocessingml.document':
-          'docx',
-      'application/vnd.ms-excel': 'xls',
-      'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet':
-          'xlsx',
-      'application/vnd.ms-powerpoint': 'ppt',
-      'application/vnd.openxmlformats-officedocument.presentationml.presentation':
-          'pptx',
-      'text/plain': 'txt',
-      'text/csv': 'csv',
-      'application/json': 'json',
-      'application/zip': 'zip',
-      'application/x-rar-compressed': 'rar',
-    };
-
-    return mimeTypeMap[mimeType] ?? 'bin';
-  }
-
   /// Handle OpenFile.open() result and show appropriate error message
   Future<void> _openFileAndHandleErrors(
     String filePath,
-    String fileType,
-  ) async {
+    String fileType, {
+    String? mimeType,
+  }) async {
     try {
-      final result = await OpenFile.open(filePath);
+      // The system resolves the type from the extension unless told otherwise,
+      // and it has no entry for types like `audio/webm`.
+      final result = await OpenFile.open(
+        filePath,
+        type: openTypeForMimeType(mimeType),
+      );
       _chatConfig.logger.i('$fileType open result: ${result.message}');
 
       // Check if file was opened successfully
@@ -1918,7 +1889,7 @@ class _ChatViewState extends State<ChatView> {
         return;
       }
 
-      final extension = _getExtensionFromMimeType(mimeType);
+      final extension = extensionForMimeType(mimeType);
       final filePath = await chatService.downloadFile(
         message: message,
         imageUrl: imageUrl,
@@ -1931,7 +1902,7 @@ class _ChatViewState extends State<ChatView> {
         return;
       }
 
-      await _openFileAndHandleErrors(filePath, 'Image');
+      await _openFileAndHandleErrors(filePath, 'Image', mimeType: mimeType);
     } catch (e) {
       _chatConfig.logger.e('Error downloading image: $e');
       _showSnackbar('Error', 'Failed to download image: $e');
@@ -1956,7 +1927,7 @@ class _ChatViewState extends State<ChatView> {
         return;
       }
 
-      final extension = _getExtensionFromMimeType(mimeType);
+      final extension = extensionForMimeType(mimeType);
       final filePath = await chatService.downloadFile(
         message: message,
         imageUrl: videoUrl,
@@ -1969,7 +1940,7 @@ class _ChatViewState extends State<ChatView> {
         return;
       }
 
-      await _openFileAndHandleErrors(filePath, 'Video');
+      await _openFileAndHandleErrors(filePath, 'Video', mimeType: mimeType);
     } catch (e) {
       _chatConfig.logger.e('Error downloading video: $e');
       _showSnackbar('Error', 'Failed to download video: $e');
@@ -1994,7 +1965,7 @@ class _ChatViewState extends State<ChatView> {
         return;
       }
 
-      final extension = _getExtensionFromMimeType(mimeType);
+      final extension = extensionForMimeType(mimeType);
       final filePath = await chatService.downloadFile(
         message: message,
         imageUrl: audioUrl,
@@ -2007,7 +1978,11 @@ class _ChatViewState extends State<ChatView> {
         return;
       }
 
-      await _openFileAndHandleErrors(filePath, 'Voice Recording');
+      await _openFileAndHandleErrors(
+        filePath,
+        'Voice Recording',
+        mimeType: mimeType,
+      );
     } catch (e) {
       _chatConfig.logger.e('Error downloading voice recording: $e');
       _showSnackbar('Error', 'Failed to download voice recording: $e');
@@ -2040,6 +2015,7 @@ class _ChatViewState extends State<ChatView> {
       _chatConfig.logger.d(
         'Original filename: $fileName, sanitized: $sanitizedFileName',
       );
+      final mimeType = attachment['mime_type'] as String?;
 
       // Get downloads directory
       final downloadsDir = await getDownloadsDirectory();
@@ -2057,7 +2033,7 @@ class _ChatViewState extends State<ChatView> {
 
       if (await file.exists()) {
         _chatConfig.logger.i('File already exists in downloads: $filePath');
-        await _openFileAndHandleErrors(filePath, 'File');
+        await _openFileAndHandleErrors(filePath, 'File', mimeType: mimeType);
         return;
       }
 
@@ -2111,7 +2087,7 @@ class _ChatViewState extends State<ChatView> {
       await file.writeAsBytes(fileBytes);
       _chatConfig.logger.i('File downloaded and saved to: $filePath');
 
-      await _openFileAndHandleErrors(filePath, 'File');
+      await _openFileAndHandleErrors(filePath, 'File', mimeType: mimeType);
     } catch (e) {
       _chatConfig.logger.e('Error downloading file: $e');
       _showSnackbar('Error', 'Failed to download file: $e');
@@ -2143,18 +2119,6 @@ class _ChatViewState extends State<ChatView> {
       default:
         return _downloadGenericFile(message, attachment, fileName);
     }
-  }
-
-  Future<void> _downloadFileWithSystemFallback(
-    Message message,
-    Map<String, dynamic> attachment,
-    String attachmentType,
-  ) {
-    return _downloadHandler.downloadFileWithSystemFallback(
-      message,
-      attachment,
-      attachmentType,
-    );
   }
 
   /// Show a bottom modal with actions for a message (e.g. delete)

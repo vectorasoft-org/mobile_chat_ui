@@ -2,6 +2,7 @@ import 'package:cached_network_image/cached_network_image.dart';
 import '../config/chat_capabilities.dart';
 import 'package:flutter/material.dart';
 
+import '../config/chat_attachment.dart';
 import '../config/chat_config.dart';
 import '../config/chat_theme.dart';
 import '../config/chat_theme_provider.dart';
@@ -54,6 +55,16 @@ class _ChatSharedPageState extends State<ChatSharedPage> {
   late final _downloads = FileDownloadHandler(
     logger: widget.config.logger,
     config: widget.config,
+    onError: (_, message) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(message, style: const TextStyle(color: Colors.white)),
+          backgroundColor: const Color(0xFF323232),
+        ),
+      );
+    },
+    onFileDownloaded: (fileName, filePath) async => true,
   );
   bool _loading = false;
   bool _exhausted = false;
@@ -197,11 +208,15 @@ class _ChatSharedPageState extends State<ChatSharedPage> {
 
   /// Save one shared photo/video to the device - the same path the Files tab
   /// uses, so one download implementation serves both tabs.
+  ///
+  /// This is the save button, so it only writes the file; tapping the tile
+  /// itself is what opens it.
   Future<void> _download(_Item item) async {
     await _downloads.downloadFileWithSystemFallback(
       item.m,
       item.a,
       item.a['type'] as String? ?? (item.isVideo ? 'video' : 'image'),
+      openAfterDownload: false,
     );
   }
 
@@ -303,10 +318,12 @@ class _ChatSharedPageState extends State<ChatSharedPage> {
             style: const TextStyle(fontSize: 12, color: Colors.black45),
           ),
           trailing: Icon(Icons.download_rounded, color: primary),
+          // Tapping the row downloads the file if needed, then opens it.
           onTap: () => _downloads.downloadFileWithSystemFallback(
             item.m,
             item.a,
             item.a['type'] as String? ?? 'file',
+            openAfterDownload: true,
           ),
         );
       },
@@ -523,7 +540,7 @@ class _Item {
   bool get isFile => !isMedia && (a['asset_url'] ?? a['image_url']) != null;
 
   String get url => (a['image_url'] ?? a['asset_url'] ?? '') as String;
-  String get name => (a['title'] ?? a['fallback'] ?? 'File').toString();
+  String get name => attachmentName(a);
 
   IconData get icon {
     if (_type == 'voicerecording' ||

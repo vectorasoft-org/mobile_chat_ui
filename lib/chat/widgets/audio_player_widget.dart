@@ -267,11 +267,13 @@ class _AudioPlayerWidgetState extends State<AudioPlayerWidget> {
   Widget build(BuildContext context) {
     final theme = ChatThemeProvider.of(context);
     final isActive = _controller.currentMessageId == widget.messageId;
-    final hasDuration =
-        widget.durationMilliseconds != null && widget.durationMilliseconds! > 0;
-    final totalDuration = hasDuration
-        ? Duration(milliseconds: widget.durationMilliseconds!)
-        : null;
+    // An audio file picked from the device - or a voice note recorded in the
+    // browser - arrives with no length. The player reads it off the file when
+    // it loads, so fall back to that rather than leaving the bar indeterminate.
+    final declared = widget.durationMilliseconds;
+    final totalDuration = (declared != null && declared > 0)
+        ? Duration(milliseconds: declared)
+        : _actualDuration;
 
     // Only show actual progress if this player is active
     final displayPosition = isActive ? _currentPosition : Duration.zero;
@@ -386,7 +388,7 @@ class _AudioPlayerWidgetState extends State<AudioPlayerWidget> {
               },
               child: ClipRRect(
                 borderRadius: BorderRadius.circular(4.r),
-                child: hasDuration
+                child: totalDuration != null
                     ? LinearProgressIndicator(
                         value: progress,
                         minHeight: 8.h,
@@ -411,34 +413,26 @@ class _AudioPlayerWidgetState extends State<AudioPlayerWidget> {
             ),
           ),
           SizedBox(width: 8.w),
-          // Duration display
-          SizedBox(
-            width: 40.w,
-            child: hasDuration
-                ? Text(
-                    _formatDuration(totalDuration!),
-                    style: TextStyle(
-                      fontSize: 13.sp,
-                      fontWeight: FontWeight.bold,
-                      color: widget.isSelf
-                          ? theme.audioPlayerSentTextColor
-                          : theme.audioPlayerReceivedTextColor,
-                      fontFamily: 'Courier',
-                    ),
-                    textAlign: TextAlign.right,
-                  )
-                : Text(
-                    _formatDuration(displayPosition),
-                    style: TextStyle(
-                      fontSize: 13.sp,
-                      fontWeight: FontWeight.bold,
-                      color: widget.isSelf
-                          ? theme.audioPlayerSentTextColor
-                          : theme.audioPlayerReceivedTextColor,
-                      fontFamily: 'Courier',
-                    ),
-                    textAlign: TextAlign.right,
-                  ),
+          // Duration display. The label is as wide as its text - a fixed 40.w
+          // box broke "00:02" onto two lines on a narrow phone, and a clip over
+          // a minute needs even more room. The minimum keeps the clock in the
+          // same column from one message to the next.
+          ConstrainedBox(
+            constraints: BoxConstraints(minWidth: 40.w),
+            child: Text(
+              _formatDuration(totalDuration ?? displayPosition),
+              maxLines: 1,
+              softWrap: false,
+              textAlign: TextAlign.right,
+              style: TextStyle(
+                fontSize: 13.sp,
+                fontWeight: FontWeight.bold,
+                color: widget.isSelf
+                    ? theme.audioPlayerSentTextColor
+                    : theme.audioPlayerReceivedTextColor,
+                fontFamily: 'Courier',
+              ),
+            ),
           ),
         ],
       ),

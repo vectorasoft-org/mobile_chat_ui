@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
 import '../models.dart';
+import '../config/chat_attachment.dart';
 import '../config/chat_theme_provider.dart';
 import 'file_attachment_preview.dart';
 
@@ -22,9 +23,8 @@ class FileListWidget extends StatelessWidget {
     required this.onAttachmentLongPress,
   });
 
-  String _getFileName(Map<String, dynamic> attachment) {
-    return attachment['title'] as String? ?? attachment['fallback'] ?? 'File';
-  }
+  String _getFileName(Map<String, dynamic> attachment) =>
+      attachmentName(attachment);
 
   Icon _getFileIcon(String mimeType) {
     final lowerType = mimeType.toLowerCase();

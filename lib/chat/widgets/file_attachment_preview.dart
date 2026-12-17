@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:marquee/marquee.dart';
 import '../models.dart';
+import '../config/chat_attachment.dart';
 import '../config/chat_theme_provider.dart';
 import '../config/chat_logger.dart';
 
@@ -38,11 +39,7 @@ class FileAttachmentPreview extends StatefulWidget {
 }
 
 class _FileAttachmentPreviewState extends State<FileAttachmentPreview> {
-  String _getFileName() {
-    return widget.attachment['title'] as String? ??
-        widget.attachment['fallback'] ??
-        'File';
-  }
+  String _getFileName() => attachmentName(widget.attachment);
 
   String _formatFileSize(int bytes) {
     if (bytes <= 0) return '0 B';

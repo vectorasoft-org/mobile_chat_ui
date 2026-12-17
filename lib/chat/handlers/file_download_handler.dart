@@ -4,8 +4,10 @@ import 'dart:convert';
 import 'package:open_file/open_file.dart';
 import 'package:path_provider/path_provider.dart';
 import '../models.dart';
+import '../config/chat_attachment.dart';
 import '../config/chat_config.dart';
 import '../config/chat_logger.dart';
+import '../config/chat_mime.dart';
 
 /// Callback for app-specific UI feedback (snackbars, toasts, etc)
 typedef OnUIFeedback = Function(String title, String message);
@@ -30,15 +32,22 @@ class FileDownloadHandler {
   }) : _logger = logger,
        _config = config;
 
+  /// Downloads [attachment] into the downloads directory.
+  ///
+  /// With [openAfterDownload] true (a tap on the attachment) the file is handed
+  /// to the system player/viewer once it is on disk - also when a copy from an
+  /// earlier download already exists. With false (a "Download" menu action) the
+  /// file is only saved, and an existing copy is left untouched.
   Future<void> downloadFileWithSystemFallback(
     Message message,
     Map<String, dynamic> attachment,
-    String attachmentType,
-  ) async {
+    String attachmentType, {
+    bool openAfterDownload = true,
+  }) async {
     try {
       // Generic files use original filename (sanitized)
       // Images, videos, and audio use prefix convention
-      final fileName = attachment['title'] as String? ?? 'File';
+      final fileName = attachmentName(attachment);
       final fileUrl =
           attachment['asset_url'] as String? ??
           attachment['image_url'] as String?;
@@ -88,9 +97,16 @@ class FileDownloadHandler {
       final filePath = '${downloadsDir.path}/$sanitizedFileName';
       final file = File(filePath);
 
+      final mimeType = attachment['mime_type'] as String?;
+
       if (await file.exists()) {
         _logger.i('File already exists in downloads: $filePath');
-        await _handleFileReady(sanitizedFileName, filePath);
+        await _handleFileReady(
+          sanitizedFileName,
+          filePath,
+          openAfterDownload: openAfterDownload,
+          mimeType: mimeType,
+        );
         return;
       }
 
@@ -142,7 +158,12 @@ class FileDownloadHandler {
       _logger.i('File downloaded and saved to: $filePath');
 
       // Notify about file ready
-      await _handleFileReady(sanitizedFileName, filePath);
+      await _handleFileReady(
+        sanitizedFileName,
+        filePath,
+        openAfterDownload: openAfterDownload,
+        mimeType: mimeType,
+      );
     } catch (e) {
       _logger.e('Error downloading file: $e');
       onError?.call('Error', 'Failed to download file: $e');
@@ -158,9 +179,12 @@ class FileDownloadHandler {
     // Determine prefix based on attachment type
     final prefix = _getPrefixFromAttachmentType(attachmentType);
 
-    // Get extension from MIME type, or infer from attachment type
-    final extension = mimeType != null
-        ? _getExtensionFromMimeType(mimeType)
+    // Get extension from MIME type, or infer from attachment type. A MIME
+    // type that reduces to `bin` (e.g. `application/octet-stream` on an audio
+    // attachment) says nothing, so the attachment type answers instead.
+    final fromMime = mimeType != null ? extensionForMimeType(mimeType) : null;
+    final extension = fromMime != null && fromMime != 'bin'
+        ? fromMime
         : _getExtensionFromAttachmentType(attachmentType);
 
     // Generate timestamp-based unique ID
@@ -213,77 +237,50 @@ class FileDownloadHandler {
     return base64String;
   }
 
-  /// Get file extension from MIME type
-  String _getExtensionFromMimeType(String? mimeType) {
-    if (mimeType == null) return 'bin';
+  Future<void> _handleFileReady(
+    String fileName,
+    String filePath, {
+    required bool openAfterDownload,
+    String? mimeType,
+  }) async {
+    if (!openAfterDownload) {
+      _logger.i('File saved, not opening (download only): $filePath');
+      return;
+    }
 
-    final mimeTypeMap = {
-      // Images
-      'image/jpeg': 'jpg',
-      'image/jpg': 'jpg',
-      'image/png': 'png',
-      'image/gif': 'gif',
-      'image/webp': 'webp',
-      'image/bmp': 'bmp',
-      'image/tiff': 'tiff',
-      'image/svg+xml': 'svg',
-      // Videos
-      'video/mp4': 'mp4',
-      'video/mpeg': 'mpeg',
-      'video/quicktime': 'mov',
-      'video/x-msvideo': 'avi',
-      'video/x-matroska': 'mkv',
-      'video/webm': 'webm',
-      // Audio
-      'audio/mpeg': 'mp3',
-      'audio/mp4': 'm4a',
-      'audio/ogg': 'ogg',
-      'audio/wav': 'wav',
-      'audio/aac': 'aac',
-      'audio/flac': 'flac',
-      // Documents
-      'application/pdf': 'pdf',
-      'application/msword': 'doc',
-      'application/vnd.openxmlformats-officedocument.wordprocessingml.document':
-          'docx',
-      'application/vnd.ms-excel': 'xls',
-      'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet':
-          'xlsx',
-      'application/vnd.ms-powerpoint': 'ppt',
-      'application/vnd.openxmlformats-officedocument.presentationml.presentation':
-          'pptx',
-      'text/plain': 'txt',
-      'text/csv': 'csv',
-      'application/json': 'json',
-      'application/zip': 'zip',
-      'application/x-rar-compressed': 'rar',
-    };
-
-    return mimeTypeMap[mimeType] ?? 'bin';
-  }
-
-  Future<void> _handleFileReady(String fileName, String filePath) async {
     // Ask app if it wants to open the file
     final shouldOpen =
         await onFileDownloaded?.call(fileName, filePath) ?? false;
 
     if (shouldOpen) {
-      await openFileWithSystem(filePath);
+      await openFileWithSystem(filePath, mimeType: mimeType);
     }
   }
 
-  Future<void> openFileWithSystem(String filePath) async {
+  Future<void> openFileWithSystem(String filePath, {String? mimeType}) async {
     try {
-      _logger.i('Opening file with system player: $filePath');
-      final result = await OpenFile.open(filePath);
-      if (result.type == ResultType.error) {
-        _logger.e('Error opening file: ${result.message}');
-        onError?.call('Error', 'Could not open file');
-      } else {
+      final type = openTypeForMimeType(mimeType);
+      _logger.i('Opening file with system player: $filePath (type: $type)');
+      final result = await OpenFile.open(filePath, type: type);
+      if (result.type == ResultType.done) {
         _logger.i(
           'File opened successfully with system player: ${result.type}, message: ${result.message}',
         );
+        return;
       }
+
+      // Only `done` means the file actually reached a system app - a missing
+      // handler (-1), missing file (-2) or denied read (-3) is a failure too.
+      _logger.e('Error opening file: ${result.type} - ${result.message}');
+      final detail = switch (result.type) {
+        ResultType.noAppToOpen => 'No app found to open this file type',
+        ResultType.fileNotFound => 'File not found',
+        ResultType.permissionDenied => 'Permission denied - cannot open file',
+        _ => result.message.isNotEmpty
+            ? result.message
+            : 'Could not open file',
+      };
+      onError?.call('Cannot Open File', detail);
     } catch (e) {
       _logger.e('Error opening file with system: $e');
       onError?.call('Error', 'Could not open file: $e');

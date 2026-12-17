@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
 import '../models.dart';
+import '../config/chat_attachment.dart';
 import '../config/chat_theme_provider.dart';
 
 class MediaGalleryWidget extends StatefulWidget {
@@ -30,11 +31,11 @@ class _MediaGalleryWidgetState extends State<MediaGalleryWidget> {
     final type = attachment['type'] as String? ?? '';
     switch (type) {
       case 'image':
-        return attachment['fallback'] ?? 'image';
+        return attachmentName(attachment, fallback: 'image');
       case 'video':
-        return attachment['title'] ?? 'video';
+        return attachmentName(attachment, fallback: 'video');
       default:
-        return attachment['title'] ?? attachment['fallback'] ?? 'file';
+        return attachmentName(attachment, fallback: 'file');
     }
   }
 
