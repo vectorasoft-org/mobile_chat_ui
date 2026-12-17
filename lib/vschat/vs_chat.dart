@@ -640,6 +640,7 @@ class VSChatOptions {
     this.topicArtwork,
     this.topicDefaultIcon = Icons.forum_outlined,
     this.defaultChannel,
+    this.allView,
     this.format = const ChatFormat(),
     this.onDeeplink,
     this.cardIcon,
@@ -671,6 +672,7 @@ class VSChatOptions {
     this.topicArtwork,
     this.topicDefaultIcon = Icons.forum_outlined,
     this.defaultChannel,
+    this.allView,
     this.format = const ChatFormat(),
     this.onDeeplink,
     this.cardIcon,
@@ -752,6 +754,12 @@ class VSChatOptions {
   /// never hides the list. The web widget takes the same option under the same
   /// name (`vschat.js`, `cfg.defaultChannel`) — one rule, both surfaces.
   final String? defaultChannel;
+
+  /// What the All tab lists: `'inboxes'` (default) - every channel as a header
+  /// with its inboxes beneath; `'channels'` - one row per channel, a tap opens
+  /// that channel's inbox list. Operator-controlled by the host, like
+  /// [defaultChannel]; anything else reads as `'inboxes'`.
+  final String? allView;
 
   /// The role chip next to a sender's name in a room, and the colour per
   /// role. Shown when the member roster names a role;

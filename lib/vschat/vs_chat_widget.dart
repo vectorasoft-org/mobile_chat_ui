@@ -69,6 +69,11 @@ class _VSChatWidgetState extends State<VSChatWidget> {
   late Future<List<Map<String, dynamic>>> _rooms = VSChat.conversations();
   String _query = '';
 
+  /// The host's desk topics (a channel's own subject-less inbox), for the
+  /// pinned first row of a channel. Empty until loaded or when the host does
+  /// not send them - the list then reads exactly as before.
+  List<Map<String, dynamic>> _desks = const [];
+
   /// The active channel filter: a topic display name, 'all', or 'unread'.
   /// Resolved ONCE per session from [VSChatOptions.defaultChannel] on the first
   /// paint with data ([_chipInit]); the user's later choice then persists.
@@ -88,6 +93,7 @@ class _VSChatWidgetState extends State<VSChatWidget> {
 
   @override
   void dispose() {
+    VSChatInbox.listStale.removeListener(_onListStale);
     _searchCtl.dispose();
     super.dispose();
   }
@@ -99,6 +105,27 @@ class _VSChatWidgetState extends State<VSChatWidget> {
     // each row's unread pill true on arrival: a socket that died reconnects,
     // a live one re-pulls the counts.
     VSChatInbox.refresh();
+    VSChatInbox.listStale.addListener(_onListStale);
+    _loadDesks();
+  }
+
+  /// A desk is a topic that routes to itself and is about no subject: the
+  /// channel's own inbox ("General"), pinned above its parcel inboxes.
+  Future<void> _loadDesks() async {
+    try {
+      final t = await VSChat.topics();
+      if (!mounted) return;
+      setState(() => _desks = t
+          .where((d) =>
+              d['subject_type'] == null &&
+              '${d['routes_to'] ?? d['topic']}' == '${d['topic']}')
+          .toList());
+    } catch (_) {/* the pinned row is an extra; the list stands without it */}
+  }
+
+  /// A room was deleted on the server, or the app resumed: the list may be stale.
+  void _onListStale() {
+    if (mounted && widget.showConversations) _reload();
   }
 
   Future<void> _reload() async {
@@ -107,6 +134,7 @@ class _VSChatWidgetState extends State<VSChatWidget> {
     setState(() {
       _rooms = VSChat.conversations();
     });
+    _loadDesks();
     final rows = await _rooms;
     VSChatInbox.reconcile(rows.map((r) => '${r['channel_id']}'));
   }
@@ -169,7 +197,7 @@ class _VSChatWidgetState extends State<VSChatWidget> {
               onPressed: _newChat,
               backgroundColor: _primary,
               foregroundColor: Colors.white,
-              icon: const Icon(Icons.edit_square),
+              icon: const Icon(Icons.add_comment_rounded),
               label: Text(VSChat.t('newChat')),
             )
           : null,
@@ -255,26 +283,218 @@ class _VSChatWidgetState extends State<VSChatWidget> {
           .where((r) => VSChatInbox.countOf('${r['channel_id']}') > 0)
           .toList();
     } else if (active != 'all') {
-      rows = base.where((r) => _topicOf(r) == active).toList();
+      rows = base.where((r) => _channelOf(r) == active).toList();
     }
     rows = rows.toList()..sort((a, b) => _lastAtOf(b).compareTo(_lastAtOf(a)));
+    // Inside a channel, its own inbox (General) is pinned first. When the room
+    // does not exist yet a stand-in row opens it on tap.
+    Map<String, dynamic>? desk;
+    if (active != 'all' && active != 'unread') {
+      for (final d in _desks) {
+        if ('${d['name']}' == active) {
+          desk = d;
+          break;
+        }
+      }
+    }
+    var deskRoomExists = false;
+    if (desk != null) {
+      final i = rows.indexWhere(
+          (r) => '${r['topic_code'] ?? r['channel_type']}' == '${desk!['topic']}');
+      if (i >= 0) {
+        deskRoomExists = true;
+        rows.insert(0, rows.removeAt(i));
+      }
+    }
     return ListView(
       padding: const EdgeInsets.only(bottom: 96),
       children: [
         _searchRow(),
         if (all.isEmpty)
+          /* No button here: the floating "New chat" is always on this screen, so a
+             second one in the empty state was a duplicate. */
           _Empty(
             icon: Icons.forum_outlined,
             text: VSChat.t('noConversations'),
-            action: VSChat.t('newChat'),
-            onAction: _newChat,
             color: _primary,
           ),
         if (topics.length >= 2 && ChatCapabilities.current.value.topics)
           _filterBar(topics, active, base),
-        if (rows.isEmpty && all.isNotEmpty) _filteredEmpty(VSChat.t('noConversations')),
-        for (final r in rows) _roomTile(r),
+        if (desk != null && !deskRoomExists) _deskTile(desk),
+        if (rows.isEmpty && desk == null && all.isNotEmpty)
+          _filteredEmpty(VSChat.t('noConversations')),
+        if (active == 'all' && VSChat.options.allView == 'channels')
+          ..._channelRows(rows, topics)
+        else if (active == 'all')
+          ..._flat(rows, topics)
+        else
+          for (final r in rows) _roomTile(r),
       ],
+    );
+  }
+
+  /// The All tab as one list: an inbox reads "Channel: Inbox" (see [_roomTile]),
+  /// and a channel that has no inbox yet reads just "Channel" and opens its
+  /// desk on tap. Channels follow the host's order; inside one, the pinned
+  /// General comes first, then the rest newest-first.
+  List<Widget> _flat(List<Map<String, dynamic>> rows, List<String> order) {
+    final by = <String, List<Map<String, dynamic>>>{};
+    for (final r in rows) {
+      by.putIfAbsent(_channelOf(r), () => []).add(r);
+    }
+    final names = <String>[...order];
+    final deskOf = <String, Map<String, dynamic>>{};
+    for (final d in _desks) {
+      final n = '${d['name']}';
+      deskOf[n] = d;
+      if (!names.contains(n)) names.add(n);
+    }
+    final out = <Widget>[];
+    for (final ch in names) {
+      final list = by[ch];
+      if (list != null && list.isNotEmpty) {
+        list.sort((a, b) {
+          final da = _isDeskRoom(a) ? 0 : 1, db = _isDeskRoom(b) ? 0 : 1;
+          return da != db ? da - db : _lastAtOf(b).compareTo(_lastAtOf(a));
+        });
+        for (final r in list) {
+          out.add(_roomTile(r));
+        }
+      } else if (deskOf[ch] != null) {
+        out.add(_deskTile(deskOf[ch]!, title: ch));
+      }
+    }
+    // Rooms the host puts in no channel (their topic was deleted) still show
+    // under All, after the channels.
+    for (final r in by['']  ?? const <Map<String, dynamic>>[]) {
+      out.add(_roomTile(r));
+    }
+    return out;
+  }
+
+  /// A channel's own inbox: the room of the channel's root topic, about no
+  /// subject (Customer Service > General). It leads its channel.
+  bool _isDeskRoom(Map<String, dynamic> r) =>
+      !_isSubject(r) &&
+      '${r['topic_code'] ?? ''}'.isNotEmpty &&
+      '${r['topic_code']}' == '${r['channel_code'] ?? ''}';
+
+  /// The All tab as a channel list: one row per channel (host order), its
+  /// unread total, and the newest time; a tap opens that channel's inboxes.
+  List<Widget> _channelRows(List<Map<String, dynamic>> rows, List<String> order) {
+    final by = <String, List<Map<String, dynamic>>>{};
+    for (final r in rows) {
+      by.putIfAbsent(_channelOf(r), () => []).add(r);
+    }
+    final out = <Widget>[];
+    for (final ch in order) {
+      final list = by[ch];
+      if (list == null || list.isEmpty) continue;
+      final unread = list.fold<int>(
+          0, (n, r) => n + VSChatInbox.countOf('${r['channel_id']}'));
+      final first = list.first;
+      out.add(Material(
+        color: Colors.white,
+        child: InkWell(
+          onTap: () => setState(() => _chip = ch),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+            child: Row(
+              children: [
+                VSChatAvatar(
+                  label: ch,
+                  color: _primary,
+                  size: 52,
+                  // The channel's own icon (set on the host's Chat Topics page),
+                  // else the first room's.
+                  iconRender: (first['channel_icon_render'] ?? first['icon_render'])
+                          is Map
+                      ? ((first['channel_icon_render'] ?? first['icon_render'])
+                              as Map)
+                          .cast<String, dynamic>()
+                      : null,
+                ),
+                const SizedBox(width: 14),
+                Expanded(
+                  child: Text(
+                    ch,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(
+                      fontSize: 16.5,
+                      fontWeight: FontWeight.normal,
+                      color: Color(0xFF14171C),
+                    ),
+                  ),
+                ),
+                if (unread > 0)
+                  Container(
+                    margin: const EdgeInsets.only(right: 6),
+                    padding:
+                        const EdgeInsets.symmetric(horizontal: 7, vertical: 1),
+                    decoration: BoxDecoration(
+                      color: _primary,
+                      borderRadius: BorderRadius.circular(10),
+                    ),
+                    child: Text('$unread',
+                        style:
+                            const TextStyle(fontSize: 11, color: Colors.white)),
+                  ),
+                const Icon(Icons.chevron_right_rounded, color: Colors.black38),
+              ],
+            ),
+          ),
+        ),
+      ));
+    }
+    return out;
+  }
+
+  /// The channel's own inbox before its room exists: same look as a row, and a
+  /// tap opens (creates) it through the ordinary start path.
+  Widget _deskTile(Map<String, dynamic> d, {String? title}) {
+    final name = title ?? '${d['inbox_label'] ?? d['name']}';
+    return Material(
+      color: Colors.white,
+      child: InkWell(
+        onTap: () async {
+          await VSChat.start(
+            context,
+            topic: '${d['topic']}',
+            presentation: widget.presentation,
+          );
+          if (mounted) _reload();
+        },
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+          child: Row(
+            children: [
+              VSChatAvatar(
+                label: name,
+                color: _primary,
+                size: 52,
+                iconRender: d['icon_render'] is Map
+                    ? (d['icon_render'] as Map).cast<String, dynamic>()
+                    : null,
+              ),
+              const SizedBox(width: 14),
+              Expanded(
+                child: Text(
+                  name,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(
+                    fontSize: 16.5,
+                    fontWeight: FontWeight.normal,
+                    color: Color(0xFF14171C),
+                  ),
+                ),
+              ),
+              const Icon(Icons.chevron_right_rounded, color: Colors.black38),
+            ],
+          ),
+        ),
+      ),
     );
   }
 
@@ -303,15 +523,42 @@ class _VSChatWidgetState extends State<VSChatWidget> {
     }
 
     for (final r in base) {
-      final nm = _topicOf(r);
+      final nm = _channelOf(r);
       if (nm.isNotEmpty && !isHidden(r, nm)) {
-        sort.putIfAbsent(nm, () => (r['topic_sort'] as num?)?.toInt() ?? 9999);
+        sort.putIfAbsent(nm, () =>
+            ((r['channel_sort'] ?? r['topic_sort']) as num?)?.toInt() ?? 9999);
+      }
+    }
+    // The backend's own channel list, rooms or not: a channel the operator set
+    // up shows as a chip even before its first conversation.
+    for (final d in _desks) {
+      final nm = '${d['name'] ?? ''}';
+      if (nm.isNotEmpty) {
+        sort.putIfAbsent(nm, () => (d['sort_order'] as num?)?.toInt() ?? 9999);
       }
     }
     return sort.keys.toList()..sort((a, b) {
       final s = sort[a]!.compareTo(sort[b]!);
       return s != 0 ? s : a.compareTo(b);
     });
+  }
+
+  /// Choosing a channel. A channel that can only ever hold ONE inbox (the host
+  /// gave its desk no inbox label) with exactly one room opens that room
+  /// directly - a list of one is a wasted tap. A channel that can hold many
+  /// keeps its list, so the same tap never behaves differently as it grows.
+  Future<void> _pick(String e, List<Map<String, dynamic>> base) async {
+    setState(() => _chip = e);
+    if (e == 'all' || e == 'unread') return;
+    final single = _desks.any((d) => '${d['name']}' == e && d['inbox_label'] == null);
+    final rooms = base.where((r) => _channelOf(r) == e).toList();
+    if (!single || rooms.length != 1) return;
+    await VSChat.reopen(
+      context,
+      rooms.first['channel_id'].toString(),
+      presentation: widget.presentation,
+    );
+    if (mounted) _reload();
   }
 
   /// The filter bar: inline channel tabs, All first and then the channels in
@@ -347,7 +594,7 @@ class _VSChatWidgetState extends State<VSChatWidget> {
               tab(InkWell(
                 key: ValueKey('vschat-pill-$e'),
                 borderRadius: BorderRadius.circular(18),
-                onTap: () => setState(() => _chip = e),
+                onTap: () => _pick(e, base),
                 child: _fpill(
                   e == 'all' ? VSChat.t('all') : e,
                   on: active == e,
@@ -368,7 +615,7 @@ class _VSChatWidgetState extends State<VSChatWidget> {
                 shape: RoundedRectangleBorder(
                   borderRadius: BorderRadius.circular(20),
                 ),
-                onSelected: (v) => setState(() => _chip = v),
+                onSelected: (v) => _pick(v, base),
                 itemBuilder: (_) => [
                   _fheader(),
                   for (final t in overflow)
@@ -620,7 +867,7 @@ class _VSChatWidgetState extends State<VSChatWidget> {
       List<Map<String, dynamic>> base) {
     final m = <String, Map<String, dynamic>?>{};
     for (final r in base) {
-      final nm = _topicOf(r);
+      final nm = _channelOf(r);
       if (nm.isEmpty || m.containsKey(nm)) continue;
       m[nm] = r['icon_render'] is Map
           ? (r['icon_render'] as Map).cast<String, dynamic>()
@@ -633,7 +880,7 @@ class _VSChatWidgetState extends State<VSChatWidget> {
   Map<String, int> _roomCounts(List<Map<String, dynamic>> base) {
     final m = <String, int>{};
     for (final r in base) {
-      final nm = _topicOf(r);
+      final nm = _channelOf(r);
       if (nm.isNotEmpty) m[nm] = (m[nm] ?? 0) + 1;
     }
     return m;
@@ -651,8 +898,10 @@ class _VSChatWidgetState extends State<VSChatWidget> {
     if (want == 'unread') return 'unread';
     for (final r in base) {
       final code = (r['topic_code'] ?? r['channel_type'] ?? '').toString().toLowerCase().trim();
-      final name = _topicOf(r);
-      if ((code.isNotEmpty && code == want) || name.toLowerCase().trim() == want) {
+      final name = _channelOf(r);
+      final chCode = (r['channel_code'] ?? '').toString().toLowerCase().trim();
+      if ((code.isNotEmpty && code == want) || (chCode.isNotEmpty && chCode == want) ||
+          name.toLowerCase().trim() == want) {
         return name;
       }
     }
@@ -743,9 +992,19 @@ class _VSChatWidgetState extends State<VSChatWidget> {
         );
   }
 
-  /// The topic a room belongs to, by display name (also the chip label).
-  static String _topicOf(Map<String, dynamic> r) =>
-      (r['topic_name'] ?? r['channel_type'] ?? '').toString();
+  /// The topic a room belongs to, by display name (the row's tag).
+  static String _topicOf(Map<String, dynamic> r) => r.containsKey('channel_code')
+      ? '${r['topic_name'] ?? ''}'
+      : (r['topic_name'] ?? r['channel_type'] ?? '').toString();
+
+  /// The CHANNEL a room's inbox groups under, by display name (the chip label):
+  /// the topic's routes_to target as the host resolved it. A host that sends
+  /// `channel_code` is authoritative: a room it names no channel for (its topic
+  /// was deleted) has none, and is never given one made of a raw topic code. A
+  /// host that sends none still gets one chip per topic, exactly as before.
+  static String _channelOf(Map<String, dynamic> r) => r.containsKey('channel_code')
+      ? '${r['channel_name'] ?? ''}'
+      : (r['channel_name'] ?? r['topic_name'] ?? r['channel_type'] ?? '').toString();
 
   /// Newest-activity key, epoch ms: the socket's last_message_at once known,
   /// else the row's own last_opened_at - so the list sorts sensibly before the
@@ -804,12 +1063,14 @@ class _VSChatWidgetState extends State<VSChatWidget> {
   /// what people look for, the name and phone say whose it is. Raw ids and the
   /// status number are noise and never shown.
   static String _title(Map<String, dynamic> r) {
+    // The host titles an inbox (a parcel reads "phone · arrival date" by its
+    // topic's template), so its title wins; the QR code is the fallback for a
+    // host that sends none.
+    final n = '${r['name'] ?? ''}'.trim();
+    if (n.isNotEmpty) return n;
     final c = r['context'];
     final qr = _isSubject(r) && c is Map ? c['qr_code'] : null;
-    return (qr != null && '$qr'.isNotEmpty
-            ? '$qr'
-            : (r['name'] ?? r['channel_id']))
-        .toString();
+    return (qr != null && '$qr'.isNotEmpty ? '$qr' : '${r['channel_id']}');
   }
 
   static String _sub(Map<String, dynamic> r) {
@@ -817,7 +1078,7 @@ class _VSChatWidgetState extends State<VSChatWidget> {
     if (c is! Map || !_isSubject(r)) return '';
     bool ok(Object? v) =>
         v != null && '$v'.isNotEmpty && v is! Map && v is! List;
-    final pick = [c['receiver_name'], c['receiver_phone']].where(ok);
+    final pick = [c['qr_code'], c['receiver_name']].where(ok);
     if (pick.isNotEmpty) return pick.join(' · ');
     return c.entries
         .where(
@@ -832,12 +1093,19 @@ class _VSChatWidgetState extends State<VSChatWidget> {
   }
 
   Widget _roomTile(Map<String, dynamic> r) {
-    final name = _title(r);
+    var name = _title(r);
+    // Where the channel is not already the active chip, every inbox reads
+    // "Channel Inbox" (កក់ហៅ Order, សេវាអតិថិជន ទូទៅ) - the channel name the
+    // host sets, not the topic's own name as a trailing tag.
+    final ch = '${r['channel_name'] ?? ''}';
+    final inAll = _chip == 'all' || _chip == 'unread' || _query.isNotEmpty;
+    final deskInAll = ch.isNotEmpty && ch != name && inAll;
+    if (deskInAll) name = '$ch: $name';
     final sub = _sub(r);
     final channelId = r['channel_id'].toString();
     final topic = _topicOf(r);
     // Flat list: the topic is the row's at-a-glance tag (grouping is gone).
-    final showTag = topic.isNotEmpty && topic != name;
+    final showTag = topic.isNotEmpty && topic != name && ch.isEmpty;
     final n = VSChatInbox.countOf(channelId);
     final tile = Material(
       color: Colors.white,

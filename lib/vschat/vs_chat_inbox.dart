@@ -50,6 +50,12 @@ class VSChatInbox {
   /// The badge: every unread message in every channel, live.
   static final ValueNotifier<int> total = ValueNotifier<int>(0);
 
+  /// Ticks when the room LIST may be out of date: a room was deleted on the
+  /// server (the `channel-changed` event with `deleted: true`, heard on the
+  /// user's own room), or the app came back to the foreground. An open list
+  /// listens and re-fetches; nothing else is needed to keep it true.
+  static final ValueNotifier<int> listStale = ValueNotifier<int>(0);
+
   /// Per-channel unread, for conversation rows. Changes with [total].
   static final ValueNotifier<Map<String, int>> counts =
       ValueNotifier<Map<String, int>>(const {});
@@ -160,6 +166,7 @@ class VSChatInbox {
       s.onConnectError((e) => _retryLater('connect refused: $e'));
       s.onDisconnect((why) => VSChat.options.logger.w('[inbox] disconnected: $why'));
       s.on('unread-changed', _onChanged);
+      s.on('channel-changed', _onRoomChanged);
       s.connect();
       WidgetsBinding.instance.removeObserver(_lifecycle);
       WidgetsBinding.instance.addObserver(_lifecycle);
@@ -272,6 +279,17 @@ class VSChatInbox {
           : _sum(next);
       _reconcileFromList();
     });
+  }
+
+  /// A room changed on the server. Only its DELETION matters here (the open
+  /// chat handles its own details): forget its unread count and tell the list.
+  static void _onRoomChanged(dynamic ev) {
+    if (ev is! Map || ev['deleted'] != true) return;
+    final id = '${ev['channel_id']}';
+    if (id.isEmpty) return;
+    _listed?.remove(id);
+    _zero(id);
+    listStale.value++;
   }
 
   static void _onChanged(dynamic ev) {
@@ -392,7 +410,10 @@ class VSChatInbox {
 class _InboxLifecycle with WidgetsBindingObserver {
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
-    if (state == AppLifecycleState.resumed) VSChatInbox.refresh();
+    if (state == AppLifecycleState.resumed) {
+      VSChatInbox.refresh();
+      VSChatInbox.listStale.value++;
+    }
   }
 }
 
