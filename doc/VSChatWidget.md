@@ -242,6 +242,10 @@ notify:  (context, message) async => showInfoDialog(context: context, message: m
 Media and Files come from the history the room has loaded, so nothing is
 fetched twice.
 
+Attachment types (image, video, voice note, audio, file, location), the fields
+each one needs, and what happens on tap and long press: see
+[Attachments](attachments.md).
+
 ### 5.1 The context card
 
 A room about *something* - a parcel, an order, a payout, a patient - shows that
