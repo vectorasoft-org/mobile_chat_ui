@@ -5,12 +5,16 @@ import 'dart:typed_data';
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
 import 'package:path_provider/path_provider.dart';
+import 'package:image_picker/image_picker.dart';
 import 'package:photo_view/photo_view.dart';
 
 import '../config/chat_config.dart';
 import '../config/chat_theme_provider.dart';
 import '../models.dart';
 import '../services/chat_service.dart';
+import '../config/chat_capabilities.dart';
+import '../services/chat_localizations.dart';
+import '../widgets/photo_editor_page.dart';
 
 abstract class AttachmentResolver {
   Widget buildWidget(Map<String, dynamic> attachment, Message message);
@@ -168,6 +172,18 @@ class RealImageResolver implements AttachmentResolver {
                   backgroundColor: theme.videoControlBackground,
                   iconTheme: IconThemeData(color: theme.videoControlIcon),
                   actions: [
+                    if (ChatCapabilities.current.value.photoEdit)
+                      IconButton(
+                        icon: Icon(Icons.edit, color: theme.videoControlIcon),
+                        tooltip:
+                            ChatLocalizations.text(innerContext, 'editPhoto'),
+                        onPressed: () => _editAndResend(
+                          innerContext,
+                          message,
+                          imageUrl: imageUrl,
+                          imageBytes: imageBytes,
+                        ),
+                      ),
                     IconButton(
                       icon: Icon(
                         Icons.download_rounded,
@@ -242,6 +258,86 @@ class RealImageResolver implements AttachmentResolver {
             },
           ),
         ),
+      ),
+    );
+  }
+
+  /// Opens the editor on the viewed photo and sends the result as a NEW image
+  /// message — chat messages are immutable, so the original is never changed.
+  /// A network image is downloaded to a temp file first, with a brief progress
+  /// state; failures show a short message. Cancel leaves the viewer unchanged.
+  Future<void> _editAndResend(
+    BuildContext ctx,
+    Message message, {
+    String? imageUrl,
+    Uint8List? imageBytes,
+  }) async {
+    final svc = chatService;
+    if (svc == null) {
+      _snack(ctx, 'editOpenError');
+      return;
+    }
+
+    Uint8List? bytes = imageBytes;
+    if (bytes == null) {
+      showDialog<void>(
+        context: ctx,
+        barrierDismissible: false,
+        builder: (_) => const Center(child: CircularProgressIndicator()),
+      );
+      try {
+        final path = await svc.downloadFile(
+          message: message,
+          imageUrl: imageUrl,
+          fileExtension: 'jpg',
+        );
+        if (path != null && path.isNotEmpty) {
+          bytes = await File(path).readAsBytes();
+        }
+      } catch (e) {
+        chatConfig?.logger.e('Error loading image to edit', error: e);
+      }
+      if (ctx.mounted) Navigator.of(ctx).pop(); // dismiss the progress dialog
+    }
+
+    if (bytes == null) {
+      if (ctx.mounted) _snack(ctx, 'editOpenError');
+      return;
+    }
+    if (!ctx.mounted) return;
+
+    final edited = await PhotoEditorPage.edit(ctx, bytes);
+    if (edited == null || !ctx.mounted) return; // cancelled — stay on viewer
+
+    final channelId = svc.getChannelId();
+    if (channelId == null) {
+      _snack(ctx, 'editSendError');
+      return;
+    }
+    try {
+      final dir = await getTemporaryDirectory();
+      final tempPath =
+          '${dir.path}/edit_${DateTime.now().millisecondsSinceEpoch}.png';
+      await File(tempPath).writeAsBytes(edited, flush: true);
+      await svc.sendImage(
+        channelId: channelId,
+        imageFile: XFile(tempPath, name: 'photo.png', mimeType: 'image/png'),
+        imageWidth: 1080,
+        imageHeight: 1080,
+      );
+      if (ctx.mounted) Navigator.of(ctx).pop(); // back to chat; new photo shows
+    } catch (e) {
+      chatConfig?.logger.e('Error sending edited image', error: e);
+      if (ctx.mounted) _snack(ctx, 'editSendError');
+    }
+  }
+
+  void _snack(BuildContext ctx, String key) {
+    if (!ctx.mounted) return;
+    ScaffoldMessenger.of(ctx).showSnackBar(
+      SnackBar(
+        content: Text(ChatLocalizations.text(ctx, key)),
+        duration: const Duration(milliseconds: 1800),
       ),
     );
   }

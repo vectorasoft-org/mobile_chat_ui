@@ -26,6 +26,10 @@ class ChatInputBar extends StatelessWidget {
   final ChatLogger logger;
   final VoidCallback? onSendMessage;
 
+  /// True while a photo is staged (an editable thumbnail above the composer)
+  /// but not yet sent, so the Send button shows and stays enabled for it.
+  final bool hasPendingImage;
+
   /// Text only when false (see ChatConfig.attachmentsEnabled).
   final bool attachmentsEnabled;
 
@@ -49,6 +53,7 @@ class ChatInputBar extends StatelessWidget {
     required this.requestPermission,
     required this.logger,
     required this.onSendMessage,
+    this.hasPendingImage = false,
     this.attachmentsEnabled = true,
   });
 
@@ -73,8 +78,10 @@ class ChatInputBar extends StatelessWidget {
       builder: (context, value, _) {
         final hasText = value.text.trim().isNotEmpty;
         final busyRecording = isRecording || hasPendingRecording;
-        final showSend = hasText || busyRecording || !micAllowed;
-        final showMic = micAllowed && (!hasText || busyRecording);
+        final showSend =
+            hasText || busyRecording || !micAllowed || hasPendingImage;
+        final showMic =
+            micAllowed && (!hasText || busyRecording) && !hasPendingImage;
 
         return Row(
           crossAxisAlignment: CrossAxisAlignment.end,
@@ -115,9 +122,14 @@ class ChatInputBar extends StatelessWidget {
               ListenableBuilder(
                 listenable: recordingController,
                 builder: (context, _) => ChatInputSendButton(
-                  enabled: (hasText || hasPendingRecording || isRecording) &&
+                  enabled:
+                      (hasText ||
+                          hasPendingRecording ||
+                          isRecording ||
+                          hasPendingImage) &&
                       !(recordingController.isHoldMode &&
-                          !hasPendingRecording),
+                          !hasPendingRecording &&
+                          !hasPendingImage),
                   onPressed: onSendMessage,
                 ),
               ),

@@ -1871,6 +1871,11 @@ class RealChatService extends ChatService {
         return null;
       }
 
+      // The directory is not guaranteed to exist (iOS returns a path under
+      // the app container that is created lazily), so create it before
+      // writing; otherwise the save fails with PathNotFoundException.
+      await downloadsDir.create(recursive: true);
+
       // Create file path with deterministic naming based on Message metadata
       // Use updated_at if available (reflects latest edit), otherwise fall back to created_at
       final dateString = message.updatedAt ?? message.createdAt;

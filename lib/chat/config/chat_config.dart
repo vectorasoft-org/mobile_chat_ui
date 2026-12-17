@@ -141,8 +141,14 @@ class ChatConfig {
   }
 
   /// Where an uploaded object ([fullPath] from `/chat/resource`) is served.
-  /// Fetch it with [httpAuthHeaders].
-  String resourceUrl(String? fullPath) => '$baseUrl/chat/resource/$fullPath';
+  /// Fetch it with [httpAuthHeaders]. Leading/trailing slashes on [fullPath]
+  /// are stripped so a URL built here for an optimistic send matches the one
+  /// the inbound rebasing produces for the same object — otherwise, when the
+  /// server returns a full_path with a leading slash, a sender's own ghost
+  /// image gets a `…/resource//<path>` URL that fails to load (a broken-image
+  /// box) until the socket echo replaces the ghost.
+  String resourceUrl(String? fullPath) =>
+      '$baseUrl/chat/resource/${_stripSlashes(fullPath ?? '')}';
 
   /// A message's attachment URL was minted by the SENDER's surface - another
   /// app class's API path, or the web widget's storage URL - and is stored on

@@ -12,6 +12,7 @@ import '../models.dart';
 import 'chat_input_bar.dart';
 import 'chat_input_content.dart';
 import 'chat_mentions.dart';
+import '../services/chat_localizations.dart';
 import 'photo_editor_page.dart';
 import '../config/chat_capabilities.dart';
 import 'send_location_dialog.dart';
@@ -63,6 +64,13 @@ class _ChatInputSectionState extends State<ChatInputSection> {
   Stream<double>? _volumeStream;
   String? _pendingRecordingPath;
   int? _pendingRecordingDurationMs;
+
+  /// A photo picked/taken but not yet sent: shown as an editable thumbnail
+  /// above the composer. [_pendingImageBytes] backs the thumbnail and the
+  /// editor; [_pendingImageFile] is uploaded on Send. Only staged when the
+  /// plan includes photo editing.
+  XFile? _pendingImageFile;
+  Uint8List? _pendingImageBytes;
 
   @override
   void initState() {
@@ -121,26 +129,124 @@ class _ChatInputSectionState extends State<ChatInputSection> {
     );
   }
 
-  /// Runs the pre-send photo editor when the plan allows it. Returns the
-  /// (possibly edited) file to send, or null if the user cancelled the editor
-  /// (the caller must then send nothing). When the plan does not include
-  /// photo editing the original file is returned unchanged.
-  Future<XFile?> _maybeEditPhoto(XFile original) async {
-    if (!ChatCapabilities.current.value.photoEdit) return original;
-    final Uint8List bytes = await original.readAsBytes();
-    if (!mounted) return original;
+  /// Stages a picked/taken photo as a pending attachment above the composer
+  /// (an editable thumbnail), instead of sending it right away. The user can
+  /// then tap the pencil to edit it, the ✕ to drop it, or Send to send it.
+  Future<void> _stagePendingImage(XFile file) async {
+    final Uint8List bytes = await file.readAsBytes();
+    if (!mounted) return;
+    setState(() {
+      _pendingImageFile = file;
+      _pendingImageBytes = bytes;
+    });
+  }
+
+  /// Opens the editor on the pending photo; on Done the thumbnail and the
+  /// file that will be sent update to the edited image. Cancel leaves it as is.
+  Future<void> _editPendingImage() async {
+    final bytes = _pendingImageBytes;
+    if (bytes == null) return;
     final edited = await PhotoEditorPage.edit(context, bytes);
-    if (edited == null) return null; // cancelled in the editor
+    if (!mounted || edited == null) return; // cancelled in the editor
     try {
       final dir = await getTemporaryDirectory();
       final path =
           '${dir.path}/edit_${DateTime.now().millisecondsSinceEpoch}.png';
       await File(path).writeAsBytes(edited, flush: true);
-      return XFile(path, name: 'photo.png', mimeType: 'image/png');
+      if (!mounted) return;
+      setState(() {
+        _pendingImageFile =
+            XFile(path, name: 'photo.png', mimeType: 'image/png');
+        _pendingImageBytes = edited;
+      });
     } catch (e) {
       widget.chatConfig.logger.e('Error saving edited photo', error: e);
-      return original;
     }
+  }
+
+  void _clearPendingImage() {
+    setState(() {
+      _pendingImageFile = null;
+      _pendingImageBytes = null;
+    });
+  }
+
+  /// The staged-photo thumbnail shown above the composer: tap it or the pencil
+  /// badge to edit, the ✕ to drop it. Empty when nothing is staged.
+  Widget _pendingImageStrip() {
+    final bytes = _pendingImageBytes;
+    if (bytes == null) return const SizedBox.shrink();
+    return Align(
+      alignment: Alignment.centerLeft,
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(16, 8, 16, 2),
+        child: SizedBox(
+          width: 72,
+          height: 72,
+          child: Stack(
+            clipBehavior: Clip.none,
+            children: <Widget>[
+              Positioned(
+                left: 4,
+                top: 4,
+                child: GestureDetector(
+                  onTap: _editPendingImage,
+                  child: ClipRRect(
+                    borderRadius: BorderRadius.circular(10),
+                    child: Image.memory(
+                      bytes,
+                      width: 64,
+                      height: 64,
+                      fit: BoxFit.cover,
+                      gaplessPlayback: true,
+                    ),
+                  ),
+                ),
+              ),
+              Positioned(
+                left: 2,
+                bottom: 2,
+                child: Tooltip(
+                  message: ChatLocalizations.text(context, 'editPhoto'),
+                  child: GestureDetector(
+                    onTap: _editPendingImage,
+                    child: Container(
+                      padding: const EdgeInsets.all(4),
+                      decoration: const BoxDecoration(
+                        color: Colors.black54,
+                        shape: BoxShape.circle,
+                      ),
+                      child: const Icon(Icons.edit,
+                          size: 14, color: Colors.white),
+                    ),
+                  ),
+                ),
+              ),
+              Positioned(
+                right: 0,
+                top: 0,
+                child: Tooltip(
+                  message:
+                      ChatLocalizations.text(context, 'deleteAttachment'),
+                  child: GestureDetector(
+                    onTap: _clearPendingImage,
+                    child: Container(
+                      padding: const EdgeInsets.all(3),
+                      decoration: const BoxDecoration(
+                        color: Colors.black87,
+                        shape: BoxShape.circle,
+                      ),
+                      child: const Icon(Icons.close,
+                          size: 14, color: Colors.white),
+                    ),
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
   }
 
   /// Called when recording controller state changes (duration updates, state transitions)
@@ -185,6 +291,7 @@ class _ChatInputSectionState extends State<ChatInputSection> {
         _mentionRows.isEmpty
             ? const SizedBox.shrink()
             : ChatMentionPicker(members: _mentionRows, onPick: _pickMention),
+        _pendingImageStrip(),
         _buildBar(),
       ],
     );
@@ -194,6 +301,7 @@ class _ChatInputSectionState extends State<ChatInputSection> {
     return ChatInputBar(
       attachmentsEnabled: widget.chatConfig.attachmentsEnabled,
       isRecording: _isRecording,
+      hasPendingImage: _pendingImageFile != null,
       hasPendingRecording: _pendingRecordingPath != null,
       recordingController: widget.recordingController,
       textController: textInputMessageController,
@@ -283,19 +391,14 @@ class _ChatInputSectionState extends State<ChatInputSection> {
               );
             }
 
-            // When the plan allows it and the pick is a single image, route
-            // it through the pre-send editor before sending.
+            // When the plan allows it and the pick is a single image, stage
+            // it as an editable pending thumbnail above the composer instead
+            // of sending now; Send (or the pencil, then Send) sends it.
             if (ChatCapabilities.current.value.photoEdit &&
                 media.length == 1 &&
                 !media.first.isVideo) {
-              final edited = await _maybeEditPhoto(media.first.file);
-              if (edited == null) return; // cancelled in the editor
-              media[0] = MediaAttachment(
-                file: edited,
-                isVideo: false,
-                imageWidth: 1080,
-                imageHeight: 1080,
-              );
+              await _stagePendingImage(media.first.file);
+              return;
             }
 
             // Send all media as a single message with multiple attachments
@@ -348,15 +451,20 @@ class _ChatInputSectionState extends State<ChatInputSection> {
             source: ImageSource.camera,
           );
           if (photo != null) {
-            final edited = await _maybeEditPhoto(photo);
-            if (edited == null) return; // cancelled in the editor
+            // When editing is allowed, stage the photo as an editable pending
+            // thumbnail above the composer; Send sends it. Otherwise send it
+            // straight away, as before.
+            if (ChatCapabilities.current.value.photoEdit) {
+              await _stagePendingImage(photo);
+              return;
+            }
             final chatService = widget.chatService;
 
             // Fire and forget - don't await
             chatService
                 .sendImage(
                   channelId: widget.channelId,
-                  imageFile: edited,
+                  imageFile: photo,
                   imageWidth: 1080,
                   imageHeight: 1080,
                 )
@@ -476,6 +584,38 @@ class _ChatInputSectionState extends State<ChatInputSection> {
       requestPermission: widget.requestPermission,
       logger: widget.chatConfig.logger,
       onSendMessage: () async {
+        // A staged photo takes priority: send it (with the text as a caption)
+        // through the same media path as a gallery pick, then clear it.
+        if (_pendingImageFile != null) {
+          final file = _pendingImageFile!;
+          final caption = textInputMessageController.text.trim();
+          final chatService = widget.chatService;
+          chatService
+              .sendMedia(
+                channelId: widget.channelId,
+                media: [
+                  MediaAttachment(
+                    file: file,
+                    isVideo: false,
+                    imageWidth: 1080,
+                    imageHeight: 1080,
+                  ),
+                ],
+                messageText: caption.isNotEmpty ? caption : null,
+              )
+              .then((_) {})
+              .catchError((e) {
+                widget.chatConfig.logger.e('Error sending media', error: e);
+              });
+          setState(() {
+            _pendingImageFile = null;
+            _pendingImageBytes = null;
+          });
+          textInputMessageController.clear();
+          widget.onMessageSent();
+          return;
+        }
+
         // Handle tap mode: request the recording button to stop and send
         if (widget.recordingController.isTapMode) {
           widget.recordingController.onSendButtonPressed();
