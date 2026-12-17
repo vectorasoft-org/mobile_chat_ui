@@ -96,6 +96,22 @@ class AudioPlayerController {
     }
   }
 
+  /// Playback speeds the chip beside the player cycles through. The same list
+  /// as the web widget's `voice.speeds`, so a voice note sounds alike on both.
+  static const List<double> speeds = [1.0, 2.0, 3.0, 5.0];
+
+  /// Moves to the next speed, wrapping back to 1x. The one shared player keeps
+  /// its speed when another note is loaded, so the chip reads the same on every
+  /// note until it is cycled again.
+  Future<void> cycleSpeed() async {
+    final next =
+        speeds[(speeds.indexOf(_audioPlayer.speed) + 1) % speeds.length];
+    _logger.i(
+      '[AUDIO_CONTROLLER] cycleSpeed - ${_audioPlayer.speed}x -> ${next}x',
+    );
+    await _audioPlayer.setSpeed(next);
+  }
+
   bool isAudioAtEnd(int durationMilliseconds) {
     final totalDuration = Duration(milliseconds: durationMilliseconds);
     final currentPos = _audioPlayer.position;

@@ -110,7 +110,7 @@ class FileListWidget extends StatelessWidget {
                                 fileName,
                                 style: TextStyle(
                                   fontSize: 13.sp,
-                                  fontWeight: FontWeight.w500,
+                                  fontWeight: FontWeight.normal,
                                   color: theme.messageDeletedText,
                                   decoration: TextDecoration.lineThrough,
                                 ),

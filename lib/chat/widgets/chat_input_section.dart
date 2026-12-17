@@ -1,13 +1,19 @@
 import 'dart:async';
+import 'dart:io';
+import 'dart:typed_data';
 import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:file_picker/file_picker.dart';
 import 'package:mime/mime.dart';
+import 'package:path_provider/path_provider.dart';
 import '../config/chat_config.dart';
 import '../services/chat_service.dart';
 import '../models.dart';
 import 'chat_input_bar.dart';
 import 'chat_input_content.dart';
+import 'chat_mentions.dart';
+import 'photo_editor_page.dart';
+import '../config/chat_capabilities.dart';
 import 'send_location_dialog.dart';
 import '../controllers/recording_controller.dart';
 
@@ -24,6 +30,11 @@ class ChatInputSection extends StatefulWidget {
   final Future<void> Function(String filePath, int durationMilliseconds)
   onRecordingComplete;
 
+  /// The room's roster and the reader's own code, for the @-mention picker.
+  /// The picker stays off when the room lists no members.
+  final List<ChatMember> members;
+  final String? selfCode;
+
   const ChatInputSection({
     super.key,
     required this.channelId,
@@ -36,6 +47,8 @@ class ChatInputSection extends StatefulWidget {
     required this.hasPermission,
     required this.requestPermission,
     required this.onRecordingComplete,
+    this.members = const [],
+    this.selfCode,
   });
 
   @override
@@ -55,6 +68,7 @@ class _ChatInputSectionState extends State<ChatInputSection> {
   void initState() {
     super.initState();
     textInputMessageController = TextEditingController();
+    textInputMessageController.addListener(_syncMentions);
     _textInputFocusNode = FocusNode();
     _textInputFocusNode.addListener(_onFocusChange);
 
@@ -76,6 +90,57 @@ class _ChatInputSectionState extends State<ChatInputSection> {
 
   void _onFocusChange() {
     setState(() {});
+  }
+
+  /// The `@query` at the caret and who it matches; empty when none is open.
+  MentionToken? _mentionToken;
+  List<ChatMember> _mentionRows = const [];
+
+  void _syncMentions() {
+    final token =
+        widget.members.isNotEmpty && ChatCapabilities.current.value.mention
+        ? MentionToken.at(textInputMessageController.value)
+        : null;
+    final rows = token == null
+        ? const <ChatMember>[]
+        : mentionMatches(widget.members, token, selfCode: widget.selfCode);
+    if (rows.isEmpty && _mentionRows.isEmpty) return;
+    setState(() {
+      _mentionToken = rows.isEmpty ? null : token;
+      _mentionRows = rows;
+    });
+  }
+
+  void _pickMention(ChatMember member) {
+    final token = _mentionToken;
+    if (token == null) return;
+    textInputMessageController.value = applyMention(
+      textInputMessageController.value,
+      token,
+      member,
+    );
+  }
+
+  /// Runs the pre-send photo editor when the plan allows it. Returns the
+  /// (possibly edited) file to send, or null if the user cancelled the editor
+  /// (the caller must then send nothing). When the plan does not include
+  /// photo editing the original file is returned unchanged.
+  Future<XFile?> _maybeEditPhoto(XFile original) async {
+    if (!ChatCapabilities.current.value.photoEdit) return original;
+    final Uint8List bytes = await original.readAsBytes();
+    if (!mounted) return original;
+    final edited = await PhotoEditorPage.edit(context, bytes);
+    if (edited == null) return null; // cancelled in the editor
+    try {
+      final dir = await getTemporaryDirectory();
+      final path =
+          '${dir.path}/edit_${DateTime.now().millisecondsSinceEpoch}.png';
+      await File(path).writeAsBytes(edited, flush: true);
+      return XFile(path, name: 'photo.png', mimeType: 'image/png');
+    } catch (e) {
+      widget.chatConfig.logger.e('Error saving edited photo', error: e);
+      return original;
+    }
   }
 
   /// Called when recording controller state changes (duration updates, state transitions)
@@ -112,6 +177,20 @@ class _ChatInputSectionState extends State<ChatInputSection> {
 
   @override
   Widget build(BuildContext context) {
+    // The bar keeps ONE slot whether or not the picker is open: moving it
+    // would remount the text field and drop its focus (the keyboard closes).
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        _mentionRows.isEmpty
+            ? const SizedBox.shrink()
+            : ChatMentionPicker(members: _mentionRows, onPick: _pickMention),
+        _buildBar(),
+      ],
+    );
+  }
+
+  Widget _buildBar() {
     return ChatInputBar(
       attachmentsEnabled: widget.chatConfig.attachmentsEnabled,
       isRecording: _isRecording,
@@ -204,6 +283,21 @@ class _ChatInputSectionState extends State<ChatInputSection> {
               );
             }
 
+            // When the plan allows it and the pick is a single image, route
+            // it through the pre-send editor before sending.
+            if (ChatCapabilities.current.value.photoEdit &&
+                media.length == 1 &&
+                !media.first.isVideo) {
+              final edited = await _maybeEditPhoto(media.first.file);
+              if (edited == null) return; // cancelled in the editor
+              media[0] = MediaAttachment(
+                file: edited,
+                isVideo: false,
+                imageWidth: 1080,
+                imageHeight: 1080,
+              );
+            }
+
             // Send all media as a single message with multiple attachments
             // (fire and forget - don't await).
             if (media.isNotEmpty) {
@@ -254,13 +348,15 @@ class _ChatInputSectionState extends State<ChatInputSection> {
             source: ImageSource.camera,
           );
           if (photo != null) {
+            final edited = await _maybeEditPhoto(photo);
+            if (edited == null) return; // cancelled in the editor
             final chatService = widget.chatService;
 
             // Fire and forget - don't await
             chatService
                 .sendImage(
                   channelId: widget.channelId,
-                  imageFile: photo,
+                  imageFile: edited,
                   imageWidth: 1080,
                   imageHeight: 1080,
                 )

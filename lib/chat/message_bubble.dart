@@ -1,11 +1,13 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'config/chat_appearance.dart';
+import 'config/chat_theme.dart';
 import 'config/chat_theme_provider.dart';
 import 'models.dart';
 import 'reply_envelope.dart';
 import 'widgets/media_gallery_widget.dart';
 import 'widgets/file_list_widget.dart';
+import 'widgets/chat_mentions.dart';
 import 'widgets/user_code_label.dart';
 
 enum _AttachmentCategory { single, multipleMedia, multipleFiles }
@@ -52,6 +54,11 @@ class MessageBubble extends StatelessWidget {
   onAttachmentLongPress;
   final void Function(Message) onMessageLongPress;
 
+  /// The room's roster and the reader's own code, so an `@Name` in the text
+  /// shows as a mention. Empty when the host lists no members.
+  final List<ChatMember> members;
+  final String? selfCode;
+
   const MessageBubble({
     super.key,
     required this.message,
@@ -63,6 +70,8 @@ class MessageBubble extends StatelessWidget {
     required this.buildAttachmentWidget,
     required this.onAttachmentLongPress,
     required this.onMessageLongPress,
+    this.members = const [],
+    this.selfCode,
   });
 
   @override
@@ -155,8 +164,13 @@ class MessageBubble extends StatelessWidget {
                         crossAxisAlignment: WrapCrossAlignment.end,
                         spacing: 8,
                         children: [
-                          Text(
-                            message.displayText ?? '',
+                          Text.rich(
+                            TextSpan(
+                              children: _textRuns(
+                                message.displayText ?? '',
+                                theme,
+                              ),
+                            ),
                             style: TextStyle(
                               fontSize: msgFontSize,
                               fontFamily: msgFontFamily,
@@ -300,8 +314,13 @@ class MessageBubble extends StatelessWidget {
                                         crossAxisAlignment:
                                             CrossAxisAlignment.start,
                                         children: [
-                                          Text(
-                                            message.text!,
+                                          Text.rich(
+                                            TextSpan(
+                                              children: _textRuns(
+                                                message.text!,
+                                                theme,
+                                              ),
+                                            ),
                                             style: TextStyle(
                                               fontSize: msgFontSize,
                                               fontFamily: msgFontFamily,
@@ -440,6 +459,18 @@ class MessageBubble extends StatelessWidget {
     );
   }
 
+  /// The message text as runs, with `@Name` mentions marked.
+  List<InlineSpan> _textRuns(String text, ChatTheme theme) {
+    if (message.isDeleted) return [TextSpan(text: text)];
+    return mentionSpans(
+      text,
+      members,
+      color: isSelf ? theme.messageSentText : theme.primaryColor,
+      selfCode: selfCode,
+      underline: isSelf,
+    );
+  }
+
   _AttachmentCategory _getAttachmentCategory(
     List<Map<String, dynamic>> attachments,
   ) {
@@ -528,7 +559,7 @@ class _SenderAvatar extends StatelessWidget {
         style: TextStyle(
           fontSize: 14.sp,
           color: Colors.white,
-          fontWeight: FontWeight.w600,
+          fontWeight: FontWeight.normal,
         ),
       ),
     );
@@ -577,7 +608,7 @@ class _ReplyQuote extends StatelessWidget {
                             overflow: TextOverflow.ellipsis,
                             style: TextStyle(
                               fontSize: 12.5.sp,
-                              fontWeight: FontWeight.bold,
+                              fontWeight: FontWeight.normal,
                               color: accent,
                             ),
                           ),
@@ -635,7 +666,7 @@ class _SenderLine extends StatelessWidget {
                   style: TextStyle(
                     fontSize: 13.sp,
                     color: sender.color,
-                    fontWeight: FontWeight.bold,
+                    fontWeight: FontWeight.normal,
                   ),
                 ),
               ),

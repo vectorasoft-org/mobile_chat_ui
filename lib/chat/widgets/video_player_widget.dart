@@ -319,7 +319,7 @@ class _VideoPlayerWidgetState extends State<VideoPlayerWidget>
                                   style: TextStyle(
                                     color: theme.videoControlIcon,
                                     fontSize: 17.sp,
-                                    fontWeight: FontWeight.w500,
+                                    fontWeight: FontWeight.normal,
                                   ),
                                   maxLines: 1,
                                   overflow: TextOverflow.ellipsis,

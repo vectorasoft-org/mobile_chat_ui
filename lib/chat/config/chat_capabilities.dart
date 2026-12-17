@@ -22,6 +22,7 @@ class ChatCapabilities {
   final bool reactions;
   final bool mention;
   final bool pin;
+  final bool photoEdit;
   final bool editDelete;
   final bool search;
   final bool topics;
@@ -61,6 +62,7 @@ class ChatCapabilities {
     this.reactions = false,
     this.mention = false,
     this.pin = false,
+    this.photoEdit = false,
     this.editDelete = false,
     this.search = false,
     this.topics = false,
@@ -89,6 +91,7 @@ class ChatCapabilities {
     reactions: true,
     mention: true,
     pin: true,
+    photoEdit: true,
     editDelete: true,
     search: true,
     topics: true,
@@ -128,6 +131,7 @@ class ChatCapabilities {
       reactions: b('reactions'),
       mention: b('mention'),
       pin: b('pin'),
+      photoEdit: b('photo_edit'),
       editDelete: b('edit_delete'),
       search: b('search'),
       topics: b('topics'),
@@ -173,6 +177,7 @@ class ChatCapabilities {
   String toString() => 'ChatCapabilities($plan: '
       '${[
         attachments, dragDrop, voiceMessages, location, reactions, mention, pin,
+        photoEdit,
         editDelete, search, topics, membersTab, userCreatedChannels, typing,
         readReceipts, presence, customBackground, bubbleStyle, customFont,
       ].map((e) => e ? 1 : 0).join()}, '

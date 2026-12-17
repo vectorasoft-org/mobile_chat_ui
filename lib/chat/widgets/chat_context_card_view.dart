@@ -185,7 +185,7 @@ class _ChatContextCardViewState extends State<ChatContextCardView> {
         style: const TextStyle(
           fontSize: 15,
           height: 1.35,
-          fontWeight: FontWeight.w600,
+          fontWeight: FontWeight.normal,
           color: _ink,
         ),
       ),
@@ -242,7 +242,7 @@ class _ChatContextCardViewState extends State<ChatContextCardView> {
                     style: const TextStyle(
                       fontSize: 13,
                       height: 1.45,
-                      fontWeight: FontWeight.w600,
+                      fontWeight: FontWeight.normal,
                       color: _ink,
                     ),
                   ),
@@ -281,7 +281,7 @@ class _ChatContextCardViewState extends State<ChatContextCardView> {
         style: TextStyle(
           fontSize: 11.5,
           height: 1.35,
-          fontWeight: FontWeight.w600,
+          fontWeight: FontWeight.normal,
           color: ink,
         ),
       ),

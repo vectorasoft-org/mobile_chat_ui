@@ -347,7 +347,7 @@ class _ChatPageState extends State<ChatPage> {
                         style: const TextStyle(
                           color: Colors.white,
                           fontSize: 18,
-                          fontWeight: FontWeight.w600,
+                          fontWeight: FontWeight.normal,
                         ),
                       ),
                       Text(
@@ -474,6 +474,9 @@ class _ChatViewState extends State<ChatView> {
   /// a room whose host lists no members.
   Map<String, ChatMember> _members = const {};
 
+  /// The roster as listed, once per person - for @-mentions.
+  List<ChatMember> _roster = const [];
+
   void _loadMembers() {
     _chatConfig.membersProvider
         ?.call()
@@ -487,7 +490,10 @@ class _ChatViewState extends State<ChatView> {
             final code = m.code;
             if (code != null && code.isNotEmpty) byId[code] = m;
           }
-          setState(() => _members = byId);
+          setState(() {
+            _members = byId;
+            _roster = list;
+          });
         })
         .catchError((Object e) {
           // A room without its roster still reads: names come off the messages.
@@ -848,7 +854,7 @@ class _ChatViewState extends State<ChatView> {
           ChatLocalizations.errorLabel(context),
           style: const TextStyle(
             color: Colors.white,
-            fontWeight: FontWeight.bold,
+            fontWeight: FontWeight.normal,
           ),
         ),
         content: Text(
@@ -1109,6 +1115,8 @@ class _ChatViewState extends State<ChatView> {
                                 buildAttachmentWidget: _buildAttachmentWidget,
                                 onAttachmentLongPress: _showAttachmentMenu,
                                 onMessageLongPress: _showMessageActions,
+                                members: _roster,
+                                selfCode: _currentUserOfficialCode,
                               ),
                             ),
                           ],
@@ -1483,7 +1491,7 @@ class _ChatViewState extends State<ChatView> {
                           fileName,
                           style: TextStyle(
                             fontSize: 13.sp,
-                            fontWeight: FontWeight.w500,
+                            fontWeight: FontWeight.normal,
                             overflow: TextOverflow.ellipsis,
                             color: isSelf ? Colors.white : Colors.black,
                           ),
@@ -1696,7 +1704,7 @@ class _ChatViewState extends State<ChatView> {
                         title,
                         style: TextStyle(
                           fontSize: 14.sp,
-                          fontWeight: FontWeight.w600,
+                          fontWeight: FontWeight.normal,
                           overflow: TextOverflow.ellipsis,
                           color: isSelf
                               ? theme.messageSentText
@@ -2369,6 +2377,8 @@ class _ChatViewState extends State<ChatView> {
             onRecordingCancel: _handleRecordingCancel,
             onRecordingComplete: sendVoiceRecording,
             onMessageSent: _scrollToBottom,
+            members: _roster,
+            selfCode: _currentUserOfficialCode,
           ),
         ],
       ),

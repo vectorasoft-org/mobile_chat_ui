@@ -213,7 +213,7 @@ class AttachmentMenuHandler {
                   fileName,
                   style: TextStyle(
                     fontSize: 15.sp,
-                    fontWeight: FontWeight.w600,
+                    fontWeight: FontWeight.normal,
                   ),
                   maxLines: 2,
                   overflow: TextOverflow.ellipsis,

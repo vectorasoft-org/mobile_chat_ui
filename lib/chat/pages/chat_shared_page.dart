@@ -125,7 +125,7 @@ class _ChatSharedPageState extends State<ChatSharedPage> {
                   indicatorWeight: 3,
                   labelColor: Colors.white,
                   unselectedLabelColor: Colors.white70,
-                  labelStyle: const TextStyle(fontWeight: FontWeight.w600),
+                  labelStyle: const TextStyle(fontWeight: FontWeight.normal),
                   tabs: [
                     Tab(text: _t('media')),
                     Tab(text: _t('files')),
@@ -463,7 +463,7 @@ class _Header extends StatelessWidget {
                 style: const TextStyle(
                   color: Colors.white,
                   fontSize: 20,
-                  fontWeight: FontWeight.w700,
+                  fontWeight: FontWeight.normal,
                 ),
               ),
               const SizedBox(height: 4),
@@ -517,7 +517,7 @@ class _Avatar extends StatelessWidget {
         initials.isEmpty ? '#' : initials,
         style: TextStyle(
           color: onPrimary ?? color,
-          fontWeight: FontWeight.w700,
+          fontWeight: FontWeight.normal,
           fontSize: size * 0.36,
         ),
       ),

@@ -1489,7 +1489,7 @@ class _VSChatTopicsViewState extends State<VSChatTopicsView> {
                   VSChat.t('chooseTopic'),
                   style: const TextStyle(
                     fontSize: 13.5,
-                    fontWeight: FontWeight.w500,
+                    fontWeight: FontWeight.normal,
                     height: 1.5,
                     color: Color(0xFF6B7280),
                   ),
@@ -1590,7 +1590,7 @@ class _VSChatDetailSheetState extends State<VSChatDetailSheet> {
             widget.title,
             style: const TextStyle(
               fontSize: 18,
-              fontWeight: FontWeight.w700,
+              fontWeight: FontWeight.normal,
               color: Color(0xFF111827),
             ),
           ),
@@ -1643,7 +1643,7 @@ class _VSChatDetailSheetState extends State<VSChatDetailSheet> {
               ),
               textStyle: const TextStyle(
                 fontSize: 16,
-                fontWeight: FontWeight.w600,
+                fontWeight: FontWeight.normal,
               ),
             ),
             child: Text(VSChat.t('startChat')),
@@ -1758,7 +1758,7 @@ class _VSChatSubjectSheetState extends State<VSChatSubjectSheet> {
             widget.title,
             style: const TextStyle(
               fontSize: 18,
-              fontWeight: FontWeight.w700,
+              fontWeight: FontWeight.normal,
               color: Color(0xFF111827),
             ),
           ),
@@ -1838,7 +1838,7 @@ class _VSChatSubjectSheetState extends State<VSChatSubjectSheet> {
                   VSChat.t('subjectPick'),
                   style: const TextStyle(
                     fontSize: 13.5,
-                    fontWeight: FontWeight.w500,
+                    fontWeight: FontWeight.normal,
                     color: Color(0xFF6B7280),
                   ),
                 ),
@@ -1866,7 +1866,7 @@ class _VSChatSubjectSheetState extends State<VSChatSubjectSheet> {
               _searched && _candidates.isEmpty
                   ? VSChat.t('startAnyway')
                   : VSChat.t('subjectSkip'),
-              style: TextStyle(color: accent, fontWeight: FontWeight.w600),
+              style: TextStyle(color: accent, fontWeight: FontWeight.normal),
             ),
           ),
         ],

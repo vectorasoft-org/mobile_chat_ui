@@ -583,7 +583,7 @@ class _VSChatAlertBannerState extends State<_VSChatAlertBanner>
                           title.characters.first.toUpperCase(),
                           style: const TextStyle(
                             color: Colors.white,
-                            fontWeight: FontWeight.w700,
+                            fontWeight: FontWeight.normal,
                             fontSize: 13,
                           ),
                         ),
@@ -598,7 +598,7 @@ class _VSChatAlertBannerState extends State<_VSChatAlertBanner>
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
                               style: const TextStyle(
-                                fontWeight: FontWeight.w700,
+                                fontWeight: FontWeight.normal,
                                 fontSize: 13.5,
                               ),
                             ),

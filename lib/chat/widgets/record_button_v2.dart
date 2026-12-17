@@ -458,7 +458,7 @@ class _RecordButtonV2State extends State<RecordButtonV2> {
                         style: TextStyle(
                           fontSize: 11.sp,
                           color: theme.textSecondary,
-                          fontWeight: FontWeight.w500,
+                          fontWeight: FontWeight.normal,
                         ),
                       ),
                     ),
@@ -482,7 +482,7 @@ class _RecordButtonV2State extends State<RecordButtonV2> {
                         style: TextStyle(
                           fontSize: 11.sp,
                           color: Colors.white,
-                          fontWeight: FontWeight.w600,
+                          fontWeight: FontWeight.normal,
                         ),
                       ),
                     ),

@@ -1155,7 +1155,7 @@ class _DialogButton extends StatelessWidget {
       child: Text(label, maxLines: 1),
     );
     const size = Size.fromHeight(50);
-    const style = TextStyle(fontSize: 15, fontWeight: FontWeight.w600);
+    const style = TextStyle(fontSize: 15, fontWeight: FontWeight.normal);
     return filled
         ? FilledButton(
             onPressed: onTap,

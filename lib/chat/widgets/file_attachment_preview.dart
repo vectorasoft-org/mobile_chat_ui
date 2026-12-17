@@ -142,7 +142,7 @@ class _FileAttachmentPreviewState extends State<FileAttachmentPreview> {
 
     final textStyle = baseTextStyle.copyWith(
       fontSize: 15.sp,
-      fontWeight: FontWeight.w500,
+      fontWeight: FontWeight.normal,
       color: textColor,
       backgroundColor: Colors.transparent,
       inherit: true, // Ensure inherited properties are applied

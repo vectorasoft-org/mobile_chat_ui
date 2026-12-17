@@ -130,7 +130,7 @@ class _ChatAppearanceSheetState extends State<ChatAppearanceSheet> {
                         _t('appearanceTitle'),
                         style: TextStyle(
                           fontSize: 17.sp,
-                          fontWeight: FontWeight.w700,
+                          fontWeight: FontWeight.normal,
                           color: Colors.black87,
                         ),
                       ),
@@ -175,7 +175,7 @@ class _ChatAppearanceSheetState extends State<ChatAppearanceSheet> {
       text,
       style: TextStyle(
         fontSize: 14.sp,
-        fontWeight: FontWeight.w600,
+        fontWeight: FontWeight.normal,
         color: Colors.grey[600],
         letterSpacing: 0.3,
       ),
@@ -442,7 +442,7 @@ class _ChatAppearanceSheetState extends State<ChatAppearanceSheet> {
               label,
               style: TextStyle(
                 fontSize: 12.sp,
-                fontWeight: selected ? FontWeight.w600 : FontWeight.w400,
+                fontWeight: selected ? FontWeight.normal : FontWeight.w400,
                 color: selected ? accent : Colors.grey[700],
               ),
             ),

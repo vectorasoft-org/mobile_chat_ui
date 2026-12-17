@@ -42,6 +42,7 @@ class _AudioPlayerWidgetState extends State<AudioPlayerWidget> {
   bool _isDownloading = false;
   double _downloadProgress = 0.0;
   Duration? _actualDuration; // Duration obtained from the file itself
+  double _speed = 1.0; // Mirrors the shared player's playback speed
 
   @override
   void initState() {
@@ -50,6 +51,7 @@ class _AudioPlayerWidgetState extends State<AudioPlayerWidget> {
     _controller = widget.controller ?? AudioPlayerController(logger: _logger);
     _cacheService = widget.cacheService ?? AudioCacheService(logger: _logger);
     _audioPlayer = _controller.player;
+    _speed = _audioPlayer.speed;
     _setupListeners();
   }
 
@@ -70,6 +72,10 @@ class _AudioPlayerWidgetState extends State<AudioPlayerWidget> {
           });
         }
       }
+    });
+
+    _audioPlayer.speedStream.listen((speed) {
+      if (mounted) setState(() => _speed = speed);
     });
 
     _audioPlayer.positionStream.listen((position) {
@@ -426,11 +432,36 @@ class _AudioPlayerWidgetState extends State<AudioPlayerWidget> {
               textAlign: TextAlign.right,
               style: TextStyle(
                 fontSize: 13.sp,
-                fontWeight: FontWeight.bold,
+                fontWeight: FontWeight.normal,
                 color: widget.isSelf
                     ? theme.audioPlayerSentTextColor
                     : theme.audioPlayerReceivedTextColor,
                 fontFamily: 'Courier',
+              ),
+            ),
+          ),
+          SizedBox(width: 6.w),
+          // Playback speed: a tap cycles 1x -> 2x -> 3x -> 5x -> 1x.
+          GestureDetector(
+            onTap: () => _controller.cycleSpeed(),
+            child: Container(
+              padding: EdgeInsets.symmetric(horizontal: 7.w, vertical: 3.h),
+              decoration: BoxDecoration(
+                borderRadius: BorderRadius.circular(12.r),
+                border: Border.all(color: theme.borderColor, width: 1.w),
+                color: widget.isSelf ? Colors.white : Colors.transparent,
+              ),
+              child: Text(
+                '${_speed == _speed.roundToDouble() ? _speed.toInt() : _speed}x',
+                maxLines: 1,
+                softWrap: false,
+                style: TextStyle(
+                  fontSize: 11.sp,
+                  fontWeight: FontWeight.normal,
+                  color: widget.isSelf
+                      ? theme.audioPlayerIconColor
+                      : theme.audioPlayerReceivedTextColor,
+                ),
               ),
             ),
           ),

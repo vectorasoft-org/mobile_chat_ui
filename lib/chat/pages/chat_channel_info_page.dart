@@ -427,7 +427,7 @@ class _ChatChannelInfoPageState extends State<ChatChannelInfoPage> {
           _channelName,
           style: TextStyle(
             fontSize: 24.sp,
-            fontWeight: FontWeight.bold,
+            fontWeight: FontWeight.normal,
             color: Colors.black87,
           ),
           textAlign: TextAlign.center,
@@ -480,7 +480,7 @@ class _ChatChannelInfoPageState extends State<ChatChannelInfoPage> {
               : _currentUserName,
           style: TextStyle(
             fontSize: 18.sp,
-            fontWeight: FontWeight.bold,
+            fontWeight: FontWeight.normal,
             color: Colors.black87,
           ),
           textAlign: TextAlign.center,
