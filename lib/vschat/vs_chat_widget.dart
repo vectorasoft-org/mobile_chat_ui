@@ -2034,7 +2034,8 @@ class _Card extends StatelessWidget {
                       title,
                       style: const TextStyle(
                         fontSize: 16,
-                        fontWeight: FontWeight.w600,
+                        // clients notes: no bold
+                        fontWeight: FontWeight.w400,
                         color: Color(0xFF1C1A19),
                       ),
                     ),
