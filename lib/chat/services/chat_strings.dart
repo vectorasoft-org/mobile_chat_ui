@@ -137,7 +137,7 @@ const Map<String, Map<String, String>> chatStrings = {
     'subjectFind': 'Find',
     'subjectSkip': 'Skip — start without one',
     'subjectPick': 'Choose the right one',
-    'subjectNone': 'Nothing matched that. You can still start a chat and describe it.',
+    'subjectNone': 'Hmm, no parcel matches that. Start a chat anyway and tell us about it.',
     'startAnyway': 'Start anyway',
     // Visitor mode (a public app with no backend): the first message is the start.
     'howCanWeHelp': 'How can we help?',
@@ -281,7 +281,7 @@ const Map<String, Map<String, String>> chatStrings = {
     'subjectFind': 'ស្វែងរក',
     'subjectSkip': 'រំលង — ចាប់ផ្ដើមដោយគ្មាន',
     'subjectPick': 'ជ្រើសរើសមួយដែលត្រឹមត្រូវ',
-    'subjectNone': 'រកមិនឃើញ។ អ្នកនៅតែអាចចាប់ផ្ដើមជជែក ហើយពិពណ៌នាវាបាន។',
+    'subjectNone': 'ហ្ម… រកមិនឃើញកញ្ចប់នេះទេ។ ចាប់ផ្ដើមជជែកយ៉ាងណាក៏ដោយ ហើយប្រាប់យើងបានណា៎។',
     'startAnyway': 'ចាប់ផ្ដើមទោះជាយ៉ាងណា',
     'howCanWeHelp': 'តើយើងអាចជួយអ្នកបានយ៉ាងដូចម្តេច?',
     // Offline (ChatOffline) - a missing key here falls back to English.
