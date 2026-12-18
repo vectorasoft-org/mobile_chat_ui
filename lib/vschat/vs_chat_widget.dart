@@ -41,6 +41,7 @@ class VSChatWidget extends StatefulWidget {
     this.showAppBar = true,
     this.title,
     this.presentation,
+    this.initialChannel,
   }) : assert(
          mode != VSChatMode.direct || topic != null,
          'VSChatMode.direct needs a topic',
@@ -51,6 +52,12 @@ class VSChatWidget extends StatefulWidget {
   /// The topic (and optional subject) [VSChatMode.direct] opens.
   final String? topic;
   final String? subjectId;
+
+  /// Opens the conversation list already scoped to this channel's chip — a
+  /// topic/channel code (e.g. `'partnership'`), a channel display name, 'all'
+  /// or 'unread'. Overrides [VSChatOptions.defaultChannel] for this open only;
+  /// the user can switch chips afterwards. Null keeps the global default.
+  final String? initialChannel;
 
   final bool showConversations;
   final bool showAppBar;
@@ -73,6 +80,11 @@ class _VSChatWidgetState extends State<VSChatWidget> {
   /// pinned first row of a channel. Empty until loaded or when the host does
   /// not send them - the list then reads exactly as before.
   List<Map<String, dynamic>> _desks = const [];
+  /// Whether [_loadDesks] has returned (success or failure). The catalog loads
+  /// async, so a wanted [initialChannel] whose channel has no room yet must
+  /// wait for this before the opening chip latches - otherwise it falls back
+  /// to All on the first paint and never re-resolves.
+  bool _desksLoaded = false;
 
   /// The active channel filter: a topic display name, 'all', or 'unread'.
   /// Resolved ONCE per session from [VSChatOptions.defaultChannel] on the first
@@ -115,12 +127,19 @@ class _VSChatWidgetState extends State<VSChatWidget> {
     try {
       final t = await VSChat.topics();
       if (!mounted) return;
-      setState(() => _desks = t
-          .where((d) =>
-              d['subject_type'] == null &&
-              '${d['routes_to'] ?? d['topic']}' == '${d['topic']}')
-          .toList());
-    } catch (_) {/* the pinned row is an extra; the list stands without it */}
+      setState(() {
+        _desks = t
+            .where((d) =>
+                d['subject_type'] == null &&
+                '${d['routes_to'] ?? d['topic']}' == '${d['topic']}')
+            .toList();
+        _desksLoaded = true;
+      });
+    } catch (_) {
+      // The pinned row is an extra; the list stands without it. Still mark the
+      // catalog "loaded" so an initialChannel waiting on it does not hang on All.
+      if (mounted) setState(() => _desksLoaded = true);
+    }
   }
 
   /// A room was deleted on the server, or the app resumed: the list may be stale.
@@ -265,10 +284,21 @@ class _VSChatWidgetState extends State<VSChatWidget> {
     // The visible universe: everything host policy has not archived/resolved.
     final base = all.where((r) => !_roomHidden(r)).toList();
     // The opening filter is the host's default, resolved once against the
-    // channels actually present (see [VSChatOptions.defaultChannel]).
+    // channels present AND the host's channel catalog ([_desks]) - so a
+    // channel with no room yet (e.g. "Chat with us" -> Partnership) still
+    // selects. The catalog loads async, so when a specific channel is wanted
+    // but not yet resolvable, wait for [_desksLoaded] before latching rather
+    // than falling back to All on the first paint.
     if (!_chipInit) {
-      _chip = _resolveDefault(base);
-      _chipInit = true;
+      final resolved = _resolveDefault(base, widget.initialChannel);
+      final want = (widget.initialChannel ?? VSChat.options.defaultChannel ?? '')
+          .toLowerCase()
+          .trim();
+      final wantsChannel = want.isNotEmpty && want != 'all' && want != 'unread';
+      if (resolved != 'all' || !wantsChannel || _desksLoaded) {
+        _chip = resolved;
+        _chipInit = true;
+      }
     }
     // Channels come from the topics actually present; the active filter falls
     // back to All when its channel has no visible rooms left.
@@ -892,8 +922,8 @@ class _VSChatWidgetState extends State<VSChatWidget> {
   /// channel_type (language-proof) first, then by display name — and resolves
   /// to that channel's display name (the key the filter uses). An unknown value
   /// falls back to 'all', so a stale config never hides the list.
-  String _resolveDefault(List<Map<String, dynamic>> base) {
-    final want = (VSChat.options.defaultChannel ?? '').toLowerCase().trim();
+  String _resolveDefault(List<Map<String, dynamic>> base, [String? override]) {
+    final want = (override ?? VSChat.options.defaultChannel ?? '').toLowerCase().trim();
     if (want.isEmpty || want == 'all') return 'all';
     if (want == 'unread') return 'unread';
     for (final r in base) {
@@ -901,6 +931,18 @@ class _VSChatWidgetState extends State<VSChatWidget> {
       final name = _channelOf(r);
       final chCode = (r['channel_code'] ?? '').toString().toLowerCase().trim();
       if ((code.isNotEmpty && code == want) || (chCode.isNotEmpty && chCode == want) ||
+          name.toLowerCase().trim() == want) {
+        return name;
+      }
+    }
+    // Not in the user's rooms - try the host's channel catalog ([_desks]), so a
+    // channel the operator set up (e.g. the Partnership desk) resolves even
+    // before its first conversation. A desk carries its code in `topic` and its
+    // label in `name`.
+    for (final d in _desks) {
+      final code = '${d['topic'] ?? ''}'.toLowerCase().trim();
+      final name = '${d['name'] ?? ''}';
+      if ((code.isNotEmpty && code == want) ||
           name.toLowerCase().trim() == want) {
         return name;
       }
