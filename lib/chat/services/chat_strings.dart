@@ -279,7 +279,7 @@ const Map<String, Map<String, String>> chatStrings = {
     'subjectPrompt': 'ស្កេនកូដ QR ឬបញ្ចូលលេខទូរស័ព្ទអ្នកទទួល។',
     'subjectHint': 'កូដ QR ឬលេខទូរស័ព្ទ (មិនចាំបាច់)',
     'subjectFind': 'ស្វែងរក',
-    'subjectSkip': 'រំលង — ចាប់ផ្ដើមដោយគ្មាន',
+    'subjectSkip': 'រំលង - ចាប់ផ្តើមជជែក',
     'subjectPick': 'ជ្រើសរើសមួយដែលត្រឹមត្រូវ',
     'subjectNone': 'ហ្ម… រកមិនឃើញកញ្ចប់នេះទេ។ ចាប់ផ្ដើមជជែកយ៉ាងណាក៏ដោយ ហើយប្រាប់យើងបានណា៎។',
     'startAnyway': 'ចាប់ផ្ដើមទោះជាយ៉ាងណា',
